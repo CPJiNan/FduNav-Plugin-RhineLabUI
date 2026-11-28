@@ -1,5 +1,5 @@
 import type {PluginClient} from '@host/plugin-sdk'
-import {pluginPermissions, type PluginEvent, type PluginOperation, type PluginServices} from '@host/shared/plugins'
+import {pluginPermissions, type PluginArguments, type PluginEvent, type PluginOperation, type PluginServices} from '@host/shared/plugins'
 
 function service(client: PluginClient, namespace: keyof PluginServices) {
     return new Proxy(Object.create(null), {
@@ -20,7 +20,7 @@ function service(client: PluginClient, namespace: keyof PluginServices) {
                     }
                 }
             } else {
-                target[key] = (...args: never[]) =>
+                target[key] = (...args: PluginArguments<PluginOperation>) =>
                     client.call(operation as PluginOperation, ...args).catch(error => ({
                         ok: false,
                         error: error instanceof Error ? error.message : '无法连接 FduNav 服务。'

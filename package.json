@@ -1,11 +1,17 @@
 {
     "name": "fdunav-plugin-endfieldui",
-    "version": "1.0.0",
+    "version": "1.4.4",
     "private": true,
     "type": "module",
     "license": "AGPL-3.0-only",
     "scripts": {
         "typecheck": "node ../FduNav/node_modules/typescript/bin/tsc --noEmit",
         "build": "npm run typecheck && node scripts/build.mjs"
+    },
+    "dependencies": {
+        "three": "0.183.0"
+    },
+    "devDependencies": {
+        "@types/three": "0.183.0"
     }
 }
