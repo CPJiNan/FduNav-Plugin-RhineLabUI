@@ -76,6 +76,7 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
     let raf = 0
     let last = 0
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+
     function render(time: number) {
         raf = 0
         if (disposed) return
@@ -89,9 +90,11 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
         renderer.render(scene, camera)
         if (spread !== target) draw()
     }
+
     function draw() {
         if (!disposed && !raf) raf = requestAnimationFrame(render)
     }
+
     function resize() {
         const {width, height} = canvas.getBoundingClientRect()
         if (!width || !height) return
@@ -102,6 +105,7 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
         camera.updateProjectionMatrix()
         draw()
     }
+
     function surface(value: boolean) {
         clear = value
         if (!glass) return
@@ -111,6 +115,7 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
         glass.attenuationDistance = clear ? 8 : 2
         draw()
     }
+
     function release(object: THREE.Object3D) {
         object.traverse(child => {
             if (!(child instanceof THREE.Mesh)) return
@@ -119,12 +124,16 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
             child.material.dispose()
         })
     }
+
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     controls.addEventListener('change', draw)
     resize()
     new GLTFLoader().load('./assets/archive-assembly.glb', ({scene: model}) => {
-        if (disposed) { release(model); return }
+        if (disposed) {
+            release(model);
+            return
+        }
         for (const child of [...model.children]) {
             if (!(child instanceof THREE.Mesh)) continue
             const group = layers.findIndex(layer => layer.id === child.userData.assemblyPart)
@@ -157,12 +166,20 @@ export function createAssembly(canvas: HTMLCanvasElement, onReady: () => void, o
         groups[1].add(fileLabel())
         draw()
         onReady()
-    }, undefined, () => { if (!disposed) onError() })
+    }, undefined, () => {
+        if (!disposed) onError()
+    })
     canvas.addEventListener('webglcontextlost', onError)
     return {
         surface,
-        explode(value: boolean) { target = Number(value); draw() },
-        reset() { controls.reset(); draw() },
+        explode(value: boolean) {
+            target = Number(value);
+            draw()
+        },
+        reset() {
+            controls.reset();
+            draw()
+        },
         dispose() {
             disposed = true
             cancelAnimationFrame(raf)

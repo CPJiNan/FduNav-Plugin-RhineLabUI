@@ -2,18 +2,21 @@ import {useEffect, useRef, useState} from 'react'
 import type {PluginClient} from '@host/plugin-sdk'
 import type {BuiltinPage} from '@host/shared/plugins'
 import {Icon} from '@host/renderer/src/Icon'
-import {settingsTabs, type SettingsRequirement, type SettingsTab, tabAllowed} from './Settings'
+import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} from './Settings'
 
 export const pages = {
     dashboard: {label: '仪盘表', icon: 'dashboard', keyword: 'dashboard 首页 校园'},
     notices: {label: '通知', icon: 'notices', keyword: 'notices 消息 公告 摘要'},
-    calendar: {label: '日历', icon: 'calendar', keyword: 'calendar 课表 考试 日程'},
-    todos: {label: '待办', icon: 'todo', keyword: 'todos 任务 待办事项'},
+    chat: {label: '聊天', icon: 'chat', keyword: 'chat 会话 对话 助手'},
     mail: {label: '邮箱', icon: 'mail', keyword: 'mail 邮件 收件箱'},
-    chat: {label: '聊天', icon: 'chat', keyword: 'chat 会话 对话 助手'}
-} as const satisfies Record<BuiltinPage, {label: string; icon: string; keyword: string}>
+    calendar: {label: '日历', icon: 'calendar', keyword: 'calendar 课表 考试 日程'},
+    todos: {label: '待办', icon: 'todo', keyword: 'todos 任务 待办事项'}
+} as const satisfies Record<BuiltinPage, { label: string; icon: string; keyword: string }>
 
-export function WindowBar({client, onAction}: {client: PluginClient; onAction: (action: () => Promise<void>) => void}) {
+export function WindowBar({client, onAction}: {
+    client: PluginClient;
+    onAction: (action: () => Promise<void>) => void
+}) {
     const dragArea = useRef<HTMLDivElement>(null)
     const [maximized, setMaximized] = useState(false)
 
@@ -52,11 +55,12 @@ export function WindowBar({client, onAction}: {client: PluginClient; onAction: (
         </div>
         <div className="archive-window-controls" aria-label="窗口控制">
             <button type="button" className="window-button" aria-label="最小化" title="最小化"
-                onClick={() => onAction(client.window.minimize)}><Icon name="minimize"/></button>
+                    onClick={() => onAction(client.window.minimize)}><Icon name="minimize"/></button>
             <button type="button" className="window-button" aria-label={maximizeLabel} title={maximizeLabel}
-                onClick={() => onAction(client.window.toggleMaximize)}><Icon name={maximized ? 'restore' : 'maximize'}/></button>
+                    onClick={() => onAction(client.window.toggleMaximize)}><Icon
+                name={maximized ? 'restore' : 'maximize'}/></button>
             <button type="button" className="window-button window-close" aria-label="关闭窗口" title="关闭窗口"
-                onClick={() => onAction(client.window.close)}><Icon name="close"/></button>
+                    onClick={() => onAction(client.window.close)}><Icon name="close"/></button>
         </div>
     </header>
 }
@@ -90,6 +94,7 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
             event.preventDefault()
             openIndex()
         }
+
         window.addEventListener('keydown', keyboard)
         return () => window.removeEventListener('keydown', keyboard)
     }, [])
@@ -101,7 +106,7 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
 
     return <>
         <button type="button" className="archive-index-trigger" aria-label="搜索"
-            aria-keyshortcuts="Control+K Meta+K" onClick={openIndex}>
+                aria-keyshortcuts="Control+K Meta+K" onClick={openIndex}>
             <Icon name="search"/><span>搜索</span>
         </button>
         <dialog className="archive-index" aria-labelledby="archive-index-title" ref={dialog} onClose={() => {
@@ -110,7 +115,7 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
             <header className="archive-index-head">
                 <h2 id="archive-index-title">搜索</h2>
                 <button type="button" className="archive-icon-button" aria-label="关闭搜索"
-                    onClick={() => dialog.current?.close()}><Icon name="close"/></button>
+                        onClick={() => dialog.current?.close()}><Icon name="close"/></button>
             </header>
             <form className="archive-index-input" onSubmit={event => {
                 event.preventDefault()
@@ -122,9 +127,10 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
             }}>
                 <Icon name="search"/>
                 <input type="search" ref={input} aria-label="输入功能名称" placeholder="输入功能名称"
-                    value={query} onChange={event => setQuery(event.target.value)}/>
+                       value={query} onChange={event => setQuery(event.target.value)}/>
                 <button type="submit" className="archive-icon-button" aria-label="打开第一个结果"
-                    disabled={!term || (!availablePages.length && !availableSettings.length)}><Icon name="chevron"/></button>
+                        disabled={!term || (!availablePages.length && !availableSettings.length)}><Icon name="chevron"/>
+                </button>
             </form>
             <div className="archive-index-results">
                 {availablePages.map(page => <button type="button" key={page} onClick={() => select(() => onPage(page))}>

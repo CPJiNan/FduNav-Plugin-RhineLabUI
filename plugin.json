@@ -1,13 +1,30 @@
 {
-    "apiVersion": 1,
-    "id": "fdunav.endfield-ui",
-    "name": "FduNav 档案终端",
-    "version": "1.4.4",
-    "description": "以校园档案为主题的 FduNav 整窗界面。",
-    "permissions": [
-        "accounts", "appInfo", "calendar", "campusCard", "chat", "generalSettings",
-        "library", "llm", "mail", "memory", "messagePreferences", "notices",
-        "notificationSettings", "research", "sources", "timetable", "todos", "weather"
-    ],
-    "views": {"app": "index.html"}
+  "apiVersion": 1,
+  "id": "top.cpjinan.rhinelabui",
+  "name": "莱茵生命 UI",
+  "version": "1.0.0",
+  "description": "莱茵生命主题的 FduNav 整窗界面。",
+  "permissions": [
+    "accounts",
+    "appInfo",
+    "calendar",
+    "campusCard",
+    "chat",
+    "generalSettings",
+    "library",
+    "llm",
+    "mail",
+    "memory",
+    "messagePreferences",
+    "notices",
+    "notificationSettings",
+    "research",
+    "sources",
+    "timetable",
+    "todos",
+    "weather"
+  ],
+  "views": {
+    "app": "index.html"
+  }
 }

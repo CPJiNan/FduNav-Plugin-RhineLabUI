@@ -27,7 +27,7 @@ export const settingsTabs = [
     {id: 'mail', label: '邮箱', icon: 'mail'},
     {id: 'plugins', label: '插件', icon: 'puzzle'},
     {id: 'about', label: '关于', icon: 'info'}
-] as const satisfies readonly {id: SettingsTab; label: string; icon: string}[]
+] as const satisfies readonly { id: SettingsTab; label: string; icon: string }[]
 
 export function tabAllowed(tab: SettingsTab, required: SettingsRequirement) {
     return !required || tab === required || tab === 'account' || tab === 'plugins' || tab === 'about'
@@ -56,14 +56,16 @@ export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount,
         general: <GeneralPanel/>,
         notifications: <NotificationSettingsPanel/>,
         account: <AccountPanel account={account} onChange={onAccount}/>,
-        messages: <MessagePreferencesPanel key={account?.username} requiredProfile={signedIn} onChange={onProfileChange}/>,
+        messages: <MessagePreferencesPanel key={account?.username} requiredProfile={signedIn}
+                                           onChange={onProfileChange}/>,
         sources: <SourcesPanel active/>,
         llm: <LlmPanel active/>,
         research: <ResearchPanel active/>,
         mail: <MailPanel active campusUsername={account?.username ?? undefined}/>,
         plugins: <div className="archive-plugin-manager">
-            <p>插件管理由 FduNav 提供。打开管理器会重启界面并进入安全模式。</p>
-            <button type="button" className="primary-button" onClick={onManager}><Icon name="puzzle"/>打开插件管理器</button>
+            <p>RhineLabUI 无权访问插件管理器，点击按钮后将重启界面并进入安全模式。</p>
+            <button type="button" className="primary-button" onClick={onManager}><Icon name="puzzle"/>打开插件管理器
+            </button>
         </div>,
         about: <AboutPanel/>
     }
@@ -73,14 +75,17 @@ export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount,
         <div className="archive-settings-layout">
             <div className="archive-settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类">
                 {settingsTabs.map(({id, label, icon}) => <button key={id} type="button" role="tab"
-                    id={`archive-setting-${id}`} aria-controls="archive-setting-panel" aria-selected={id === tab}
-                    disabled={!tabAllowed(id, requiredTab)} tabIndex={id === tab ? 0 : -1}
-                    onClick={() => onTab(id)} onKeyDown={navigateTabs}>
+                                                                 id={`archive-setting-${id}`}
+                                                                 aria-controls="archive-setting-panel"
+                                                                 aria-selected={id === tab}
+                                                                 disabled={!tabAllowed(id, requiredTab)}
+                                                                 tabIndex={id === tab ? 0 : -1}
+                                                                 onClick={() => onTab(id)} onKeyDown={navigateTabs}>
                     <Icon name={icon}/><span>{label}</span>
                 </button>)}
             </div>
             <section key={tab} id="archive-setting-panel" className="archive-settings-panel" role="tabpanel"
-                aria-labelledby={`archive-setting-${tab}`} tabIndex={0}>
+                     aria-labelledby={`archive-setting-${tab}`} tabIndex={0}>
                 {tab === 'account' && requiredTab === 'account' && <h2>校园账号</h2>}
                 {tab === 'messages' && requiredTab === 'messages' && <h2>完善消息偏好</h2>}
                 {panels[tab]}

@@ -14,6 +14,7 @@ import {TodosPage} from '@host/renderer/src/TodosPage'
 import {ArchiveIndex, pages, WindowBar} from './Archive'
 import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
 import {Settings, type SettingsTab, tabAllowed} from './Settings'
+import type {ShelfEntry} from './viewer/shelf-sections'
 
 const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
 
@@ -22,14 +23,14 @@ const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module =>
 const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
 const NoticesPage = lazy(() => import('@host/renderer/src/NoticesPage').then(module => ({default: module.NoticesPage})))
 
-export function App({client, services}: {client: PluginClient; services: PluginServices}) {
+export function App({client, services}: { client: PluginClient; services: PluginServices }) {
     const [route, setRoute] = useState<Route>('shelf')
     const [tab, setTab] = useState<SettingsTab>('general')
     const [account, setAccount] = useState<AccountState | null>(null)
     const [accountError, setAccountError] = useState('')
     const [accountRequest, setAccountRequest] = useState(0)
-    const [profile, setProfile] = useState<{username: string; valid: boolean} | null>(null)
-    const [unread, setUnread] = useState<{username: string | null; unread: boolean} | null>(null)
+    const [profile, setProfile] = useState<{ username: string; valid: boolean } | null>(null)
+    const [unread, setUnread] = useState<{ username: string | null; unread: boolean } | null>(null)
     const [calendarView, setCalendarView] = useState<CalendarView>('week')
     const [notice, setNotice] = useState<Notice | null>(null)
     const [mail, setMail] = useState<MailItem | null>(null)
@@ -45,6 +46,11 @@ export function App({client, services}: {client: PluginClient; services: PluginS
     const activeTab = route === 'settings' && tabAllowed(tab, requiredTab)
         ? tab : requiredTab ?? 'general'
     const hasUnread = !!username && unread?.username === username && unread.unread
+    const openEntry: ShelfEntry | null = activeRoute === 'shelf'
+        ? null
+        : activeRoute === 'settings'
+            ? {kind: 'setting', tab: activeTab}
+            : {kind: 'page', page: activeRoute}
 
     useEffect(() => {
         client.ready()
@@ -57,7 +63,9 @@ export function App({client, services}: {client: PluginClient; services: PluginS
             if (result.ok) setAccount(result.data)
             else setAccountError(result.error)
         })
-        return () => { active = false }
+        return () => {
+            active = false
+        }
     }, [services, accountRequest])
 
     useEffect(() => {
@@ -141,53 +149,68 @@ export function App({client, services}: {client: PluginClient; services: PluginS
     }, [username, requiredTab])
 
     return <div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
-        onKeyDownCapture={activateChatWithEnter}>
+                onKeyDownCapture={activateChatWithEnter}>
         <WindowBar client={client} onAction={runWindowAction}/>
         {windowError && <div className="archive-window-error" role="alert">
-            {windowError}<button type="button" className="archive-icon-button" aria-label="关闭提示"
-                onClick={() => setWindowError('')}><Icon name="close"/></button>
+            {windowError}
+            <button type="button" className="archive-icon-button" aria-label="关闭提示"
+                    onClick={() => setWindowError('')}><Icon name="close"/></button>
         </div>}
         <Suspense fallback={<div className="archive-startup" role="status" aria-label="正在载入首页"/>}>
-        <ArchiveShelf page={activeRoute === 'shelf' ? null : activeRoute}
-            onOpen={page => {if (page === 'calendar') setCalendarView('week'); setRoute(page)}}
-            onBack={() => setRoute('shelf')} onSettings={() => openSettings()}
-            unread={hasUnread} tools={<>
+            <ArchiveShelf entry={openEntry}
+                          onOpen={next => {
+                              if (next.kind === 'setting') openSettings(next.tab)
+                              else {
+                                  if (next.page === 'calendar') setCalendarView('week')
+                                  setRoute(next.page)
+                              }
+                          }}
+                          onBack={() => setRoute('shelf')} onSettings={() => openSettings()}
+                          unread={hasUnread} tools={<>
                 {canOpenPages && <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
                 <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab}
-                    onPage={openPage} onSettings={openSettings}/>
+                              onPage={openPage} onSettings={openSettings}/>
                 <button type="button" className="archive-icon-button" title="设置" aria-label="设置"
-                    aria-current={activeRoute === 'settings' ? 'page' : undefined}
-                    onClick={() => openSettings()}><Icon name="settings"/></button>
+                        aria-current={activeRoute === 'settings' ? 'page' : undefined}
+                        onClick={() => openSettings()}><Icon name="settings"/></button>
             </>}>
-        <main className="archive-content main-content" ref={main} tabIndex={-1}>
-            {activeRoute === 'settings' ? <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
-                account={account} onAccount={changeAccount} onTab={next => {
-                    setTab(next)
-                    setRoute('settings')
-                }} onProfileChange={changeProfile}
-                onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
-                <div className="archive-state" role="status">正在载入…</div> : accountError ?
-                <div className="archive-state"><p role="alert">{accountError}</p>
-                    <button type="button" className="secondary-button" onClick={() => {
-                        setAccountError('')
-                        setAccountRequest(value => value + 1)
-                    }}>重新读取账号状态</button>
-                </div> : canOpenPages && activeRoute !== 'shelf' && <>
-                    {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
-                        onOpenNotice={openNotice} onOpenMail={openMail}/>}
-                    {activeRoute === 'calendar' && <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
-                    {activeRoute === 'todos' && <TodosPage key={username}/>}
-                    <Suspense fallback={<div className="archive-state" role="status">正在载入{pages[activeRoute].label}…</div>}>
-                        {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
-                            onNoticeOpened={() => setNotice(null)} onLogin={() => openSettings('account')}/>}
-                        {activeRoute === 'mail' && <MailboxPage key={username} initialMail={mail}
-                            onInitialMailOpened={() => setMail(null)} onSettings={() => openSettings('mail')}/>}
-                        {activeRoute === 'chat' && <ChatPage key={username} username={username}
-                            onOpenNotice={openNotice} onSettings={() => openSettings('llm')}/>}
-                    </Suspense>
-                </>}
-        </main>
-        </ArchiveShelf>
+                <main className="archive-content main-content" ref={main} tabIndex={-1}>
+                    {activeRoute === 'settings' ?
+                        <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
+                                  account={account} onAccount={changeAccount} onTab={next => {
+                            setTab(next)
+                            setRoute('settings')
+                        }} onProfileChange={changeProfile}
+                                  onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
+                            <div className="archive-state" role="status">正在载入…</div> : accountError ?
+                                <div className="archive-state"><p role="alert">{accountError}</p>
+                                    <button type="button" className="secondary-button" onClick={() => {
+                                        setAccountError('')
+                                        setAccountRequest(value => value + 1)
+                                    }}>重新读取账号状态
+                                    </button>
+                                </div> : canOpenPages && activeRoute !== 'shelf' && <>
+                                {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
+                                                                               onOpenNotice={openNotice}
+                                                                               onOpenMail={openMail}/>}
+                                {activeRoute === 'calendar' &&
+                                    <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
+                                {activeRoute === 'todos' && <TodosPage key={username}/>}
+                                <Suspense fallback={<div className="archive-state"
+                                                         role="status">正在载入{pages[activeRoute].label}…</div>}>
+                                    {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
+                                                                               onNoticeOpened={() => setNotice(null)}
+                                                                               onLogin={() => openSettings('account')}/>}
+                                    {activeRoute === 'mail' && <MailboxPage key={username} initialMail={mail}
+                                                                            onInitialMailOpened={() => setMail(null)}
+                                                                            onSettings={() => openSettings('mail')}/>}
+                                    {activeRoute === 'chat' && <ChatPage key={username} username={username}
+                                                                         onOpenNotice={openNotice}
+                                                                         onSettings={() => openSettings('llm')}/>}
+                                </Suspense>
+                            </>}
+                </main>
+            </ArchiveShelf>
         </Suspense>
     </div>
 }

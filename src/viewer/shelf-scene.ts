@@ -1,8 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {pages} from '../Archive'
-import {sectionAt, type Cell} from './shelf-sections'
+import {type Cell, entryMeta, sectionAt} from './shelf-sections'
 
 const smooth = (value: number) => {
     const t = T.MathUtils.clamp(value, 0, 1)
@@ -10,6 +9,7 @@ const smooth = (value: number) => {
 }
 const same = (a: Cell, b: Cell | null) => !!b && a.row === b.row && a.slot === b.slot
 const mix = T.MathUtils.lerp
+
 function advance(value: number, velocity: number, goal: number, dt: number) {
     const offset = value - goal
     const rate = 8
@@ -17,6 +17,7 @@ function advance(value: number, velocity: number, goal: number, dt: number) {
     const decay = Math.exp(-rate * dt)
     return {value: goal + (offset + impulse * dt) * decay, velocity: (velocity - rate * impulse * dt) * decay}
 }
+
 function field(slot: number, row: number) {
     const age = 1.51 - Math.abs(slot) * .065
     const shoulder = Math.max(-.42, 2.15 - .17 * (Math.hypot(slot, 1) - 1))
@@ -45,6 +46,7 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
     const fill = new T.DirectionalLight('white', .6)
     fill.position.set(7, 8, -10)
     scene.add(key, fill, new T.HemisphereLight('#fff9f4', '#b39b85', .65))
+
     const camera = new T.PerspectiveCamera(4, 1, 1, 220)
     const detailedCard = new T.Group()
     scene.add(detailedCard)
@@ -59,7 +61,7 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
     const frustum = new T.Frustum()
     const projection = new T.Matrix4()
     const matrix = new T.Matrix4()
-    const visible: Array<Cell & {x: number; y: number; z: number}> = []
+    const visible: Array<Cell & { x: number; y: number; z: number }> = []
     const hoverLifts = new Map<string, number>()
     const labelCanvas = document.createElement('canvas')
     labelCanvas.width = 512
@@ -67,7 +69,12 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
     const ink = labelCanvas.getContext('2d')!
     const label = new T.CanvasTexture(labelCanvas)
     label.colorSpace = T.SRGBColorSpace
-    const plateLabel = new T.Mesh(new T.PlaneGeometry(.99, .46), new T.MeshBasicMaterial({map: label, transparent: true, depthWrite: false, toneMapped: false}))
+    const plateLabel = new T.Mesh(new T.PlaneGeometry(.99, .46), new T.MeshBasicMaterial({
+        map: label,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false
+    }))
     plateLabel.position.set(-1.36, 3.04, .255)
     detailedCard.add(plateLabel)
     let cell = initial
@@ -84,7 +91,7 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
     let progress = 0
     let target = 0
     let finish: (() => void) | undefined
-    let entrance: {start: number; done: () => void} | null = null
+    let entrance: { start: number; done: () => void } | null = null
     const direction = new T.Vector3()
     const entranceDirection = new T.Vector3(-.79, .61, .045).normalize()
     const arrayDirection = new T.Vector3(-Math.sin(59 * Math.PI / 180) * Math.cos(19 * Math.PI / 180),
@@ -95,7 +102,7 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
     let openingLift = 0
 
     function updateLabel(card: Cell) {
-        const {page, number} = sectionAt(card)
+        const {entry, number} = sectionAt(card)
         if (printedNumber === number) return
         printedNumber = number
         ink.fillStyle = '#ebe7dd'
@@ -105,7 +112,7 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
         ink.font = 'bold 36px Arial'
         ink.fillText('FDUNAV', 15, 54)
         ink.font = '24px sans-serif'
-        ink.fillText(pages[page].label, 367, 54)
+        ink.fillText(entryMeta(entry).label, 367, 54)
         ink.fillRect(15, 88, 482, 2)
         ink.font = '64px Arial'
         ink.fillText('NO.' + String(number).padStart(3, '0'), 14, 184)
@@ -214,9 +221,13 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
         if (entrance || moving || progress !== target || scrolling || (!reduced.matches && target === 0 && age < 2.8)) {
             frame = requestAnimationFrame(draw)
         } else if (!target && !reduced.matches) {
-            idleTimer = window.setTimeout(() => {idleTimer = 0; frame = requestAnimationFrame(draw)}, 55)
+            idleTimer = window.setTimeout(() => {
+                idleTimer = 0;
+                frame = requestAnimationFrame(draw)
+            }, 55)
         }
     }
+
     function schedule() {
         window.clearTimeout(idleTimer)
         if (!frame && !disposed && loaded && !document.hidden) {
@@ -224,11 +235,13 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
             frame = requestAnimationFrame(draw)
         }
     }
+
     function resize() {
         renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
         renderer.setSize(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight), false)
         schedule()
     }
+
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     reduced.addEventListener('change', schedule)
@@ -240,9 +253,17 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
             if (!(object instanceof T.Mesh)) return
             const geometry = object.geometry as T.BufferGeometry
             const material = object.material as T.MeshPhysicalMaterial
-            if (disposed) {geometry.dispose(); material.dispose(); return}
+            if (disposed) {
+                geometry.dispose();
+                material.dispose();
+                return
+            }
             const name = material.name.split('.')[0]
-            if (name === 'Carbon_Ink') {geometry.dispose(); material.dispose(); return}
+            if (name === 'Carbon_Ink') {
+                geometry.dispose();
+                material.dispose();
+                return
+            }
             geometry.applyMatrix4(object.matrixWorld)
             geometry.computeBoundingBox()
             modelBounds.union(geometry.boundingBox!)
@@ -254,7 +275,10 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
                 material.thickness = .035
                 material.ior = 1.46
             }
-            if (name === 'Optical_Diffuser') {material.color.set('#e2dad4'); material.transmission = 0}
+            if (name === 'Optical_Diffuser') {
+                material.color.set('#e2dad4');
+                material.transmission = 0
+            }
             if (name === 'Optical_Edges' || name === 'Subsurface_Optics') material.transmission = 0
             detailedCard.add(new T.Mesh(geometry, material))
             if (!shellParts.includes(name)) return
@@ -265,7 +289,10 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
                 arrayMaterial.roughness = .28
                 arrayMaterial.thickness = .12
             }
-            if (name === 'Ivory_Edges') {arrayMaterial.color.set('#f9f4e5'); arrayMaterial.transmission = 0}
+            if (name === 'Ivory_Edges') {
+                arrayMaterial.color.set('#f9f4e5');
+                arrayMaterial.transmission = 0
+            }
             if (name === 'Optical_Diffuser') arrayMaterial.color.set('#775e47')
             if (name === 'Index_Inlay') arrayMaterial.color.set('#e4d6c5')
             const batch = new T.InstancedMesh(geometry, arrayMaterial, 15 * 91)
@@ -278,7 +305,9 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
         loaded = true
         resize()
         ready()
-    }).catch(() => {if (!disposed) failed()})
+    }).catch(() => {
+        if (!disposed) failed()
+    })
     canvas.addEventListener('webglcontextlost', failed)
     return {
         enter(done: () => void) {
@@ -309,7 +338,10 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
                 box.copy(modelBounds).translate(position.set(item.x, item.y, item.z))
                 if (!raycaster.ray.intersectBox(box, hit)) continue
                 const d = hit.distanceToSquared(raycaster.ray.origin)
-                if (d < distance) {distance = d; closest = item}
+                if (d < distance) {
+                    distance = d;
+                    closest = item
+                }
             }
             return closest && {row: closest.row, slot: closest.slot}
         },
@@ -330,9 +362,15 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
             window.clearTimeout(idleTimer)
             cancelAnimationFrame(frame)
             canvas.removeEventListener('webglcontextlost', failed)
-            for (const batch of batches) {batch.material.dispose(); batch.dispose()}
+            for (const batch of batches) {
+                batch.material.dispose();
+                batch.dispose()
+            }
             detailedCard.traverse(object => {
-                if (object instanceof T.Mesh) {object.geometry.dispose(); object.material.dispose()}
+                if (object instanceof T.Mesh) {
+                    object.geometry.dispose();
+                    object.material.dispose()
+                }
             })
             label.dispose()
             environment.dispose()

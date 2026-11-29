@@ -23,20 +23,22 @@ const strokes = [...message].map((letter, index) => {
     const glyph = letters[letter]
     width += glyph ? glyph[0] + 2 : 16
     return glyph && <path key={index} transform={`translate(${offset} 0)`} d={glyph[1]} pathLength="1"
-        style={{'--letter-delay': `${index * 55}ms`} as CSSProperties}/>
+                          style={{'--letter-delay': `${index * 55}ms`} as CSSProperties}/>
 })
 
-export function Welcome({leaving, onDrawn}: {leaving: boolean; onDrawn: () => void}) {
+export function Welcome({leaving, onDrawn}: { leaving: boolean; onDrawn: () => void }) {
     return <div className="shelf-welcome" data-leaving={leaving} role="status" aria-label={message}
-        onAnimationEnd={event => {if (event.animationName === 'welcome-hold') onDrawn()}}>
+                onAnimationEnd={event => {
+                    if (event.animationName === 'welcome-hold') onDrawn()
+                }}>
         <div className="welcome-pair" aria-hidden="true">
             <svg className="welcome-compass" viewBox="0 0 512 512" fill="none" stroke="currentColor"
-                strokeWidth="33" strokeLinejoin="round" strokeLinecap="round">
+                 strokeWidth="33" strokeLinejoin="round" strokeLinecap="round">
                 <path className="compass-ring" d="M256 106a150 150 0 1 1 0 300a150 150 0 1 1 0-300" pathLength="1"/>
                 <path className="compass-needle" d="M322 189l-33 100-100 33 33-100Z" pathLength="1"/>
             </svg>
             <svg className="welcome-words" viewBox={`0 0 ${width} 64`} fill="none" stroke="currentColor"
-                strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round">{strokes}</svg>
+                 strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round">{strokes}</svg>
         </div>
     </div>
 }

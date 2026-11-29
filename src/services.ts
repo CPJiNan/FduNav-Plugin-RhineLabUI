@@ -1,5 +1,11 @@
 import type {PluginClient} from '@host/plugin-sdk'
-import {pluginPermissions, type PluginArguments, type PluginEvent, type PluginOperation, type PluginServices} from '@host/shared/plugins'
+import {
+    type PluginArguments,
+    type PluginEvent,
+    type PluginOperation,
+    pluginPermissions,
+    type PluginServices
+} from '@host/shared/plugins'
 
 function service(client: PluginClient, namespace: keyof PluginServices) {
     return new Proxy(Object.create(null), {
