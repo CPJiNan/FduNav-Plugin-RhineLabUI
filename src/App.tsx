@@ -1,0 +1,193 @@
+import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react'
+import type {PluginClient} from '@host/plugin-sdk'
+import type {AccountState} from '@host/shared/accounts'
+import type {CalendarView} from '@host/shared/calendar'
+import type {MailItem} from '@host/shared/mail'
+import {type MessagePreferences, validateRequiredMessagePreferences} from '@host/shared/message-preferences'
+import type {Notice, NoticeRef} from '@host/shared/notices'
+import type {BuiltinPage, PluginServices} from '@host/shared/plugins'
+import {CalendarPage} from '@host/renderer/src/CalendarPage'
+import {DashboardPage} from '@host/renderer/src/DashboardPage'
+import {Icon} from '@host/renderer/src/Icon'
+import {SummaryQueuePanel} from '@host/renderer/src/SummaryQueuePanel'
+import {TodosPage} from '@host/renderer/src/TodosPage'
+import {ArchiveIndex, pages, WindowBar} from './Archive'
+import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
+import {Settings, type SettingsTab, tabAllowed} from './Settings'
+
+const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
+
+type Route = BuiltinPage | 'settings' | 'shelf'
+const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module => ({default: module.ChatPage})))
+const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
+const NoticesPage = lazy(() => import('@host/renderer/src/NoticesPage').then(module => ({default: module.NoticesPage})))
+
+export function App({client, services}: {client: PluginClient; services: PluginServices}) {
+    const [route, setRoute] = useState<Route>('shelf')
+    const [tab, setTab] = useState<SettingsTab>('general')
+    const [account, setAccount] = useState<AccountState | null>(null)
+    const [accountError, setAccountError] = useState('')
+    const [accountRequest, setAccountRequest] = useState(0)
+    const [profile, setProfile] = useState<{username: string; valid: boolean} | null>(null)
+    const [unread, setUnread] = useState<{username: string | null; unread: boolean} | null>(null)
+    const [calendarView, setCalendarView] = useState<CalendarView>('week')
+    const [notice, setNotice] = useState<Notice | null>(null)
+    const [mail, setMail] = useState<MailItem | null>(null)
+    const [windowError, setWindowError] = useState('')
+    const main = useRef<HTMLElement>(null)
+    const accountChanged = useRef(false)
+    const username = account?.status === 'signed-in' ? account.username : null
+    const currentProfile = profile?.username === username ? profile : null
+    const loading = (!account && !accountError) || (!!username && !currentProfile)
+    const canOpenPages = !!username && currentProfile?.valid === true
+    const requiredTab = !username ? 'account' : canOpenPages ? null : 'messages'
+    const activeRoute = route !== 'shelf' && (route === 'settings' || (!loading && account && requiredTab)) ? 'settings' : route
+    const activeTab = route === 'settings' && tabAllowed(tab, requiredTab)
+        ? tab : requiredTab ?? 'general'
+    const hasUnread = !!username && unread?.username === username && unread.unread
+
+    useEffect(() => {
+        client.ready()
+    }, [client])
+
+    useEffect(() => {
+        let active = true
+        void services.accounts.getState().then(result => {
+            if (!active || accountChanged.current) return
+            if (result.ok) setAccount(result.data)
+            else setAccountError(result.error)
+        })
+        return () => { active = false }
+    }, [services, accountRequest])
+
+    useEffect(() => {
+        if (!username) return
+        let active = true
+        let changed = false
+        void services.messagePreferences.get().then(result => {
+            if (active) setProfile(current => current?.username === username ? current : {
+                username, valid: result.ok && validateRequiredMessagePreferences(result.data).ok
+            })
+        })
+        const unsubscribe = services.notices.onUnreadChanged(state => {
+            if (!active || state.username !== username) return
+            changed = true
+            setUnread(state)
+        })
+        void services.notices.unreadState().then(result => {
+            if (active && !changed && result.ok) setUnread(result.data)
+        })
+        return () => {
+            active = false
+            unsubscribe()
+        }
+    }, [services, username])
+
+    useEffect(() => {
+        if (main.current) main.current.scrollTop = 0
+    }, [activeRoute])
+
+    function changeAccount(next: AccountState) {
+        accountChanged.current = true
+        setAccount(next)
+        setAccountError('')
+        if (next.status === account?.status && next.username === account.username) return
+        setProfile(null)
+        setUnread(null)
+        setNotice(null)
+        setMail(null)
+        setRoute('dashboard')
+    }
+
+    function openPage(page: BuiltinPage, initialView: CalendarView = 'week') {
+        if (!canOpenPages) return
+        if (page === 'calendar') setCalendarView(initialView)
+        setRoute(page)
+        main.current?.focus({preventScroll: true})
+    }
+
+    function openSettings(next: SettingsTab = requiredTab ?? 'general') {
+        setTab(next)
+        setRoute('settings')
+        main.current?.focus({preventScroll: true})
+    }
+
+    function openNotice(item: Notice) {
+        setNotice(item)
+        openPage('notices')
+    }
+
+    async function openSummary(ref: NoticeRef) {
+        const result = await services.notices.getNotice(ref)
+        if (!result.ok) throw new Error(result.error)
+        openNotice(result.data)
+    }
+
+    function openMail(item: MailItem) {
+        setMail(item)
+        openPage('mail')
+    }
+
+    function runWindowAction(action: () => Promise<void>) {
+        setWindowError('')
+        void action().catch(error => setWindowError(error instanceof Error ? error.message : '窗口操作失败。'))
+    }
+
+    const changeProfile = useCallback((value: MessagePreferences) => {
+        if (!username) return
+        const valid = validateRequiredMessagePreferences(value).ok
+        setProfile({username, valid})
+        if (valid && requiredTab === 'messages') setRoute('dashboard')
+    }, [username, requiredTab])
+
+    return <div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
+        onKeyDownCapture={activateChatWithEnter}>
+        <WindowBar client={client} onAction={runWindowAction}/>
+        {windowError && <div className="archive-window-error" role="alert">
+            {windowError}<button type="button" className="archive-icon-button" aria-label="关闭提示"
+                onClick={() => setWindowError('')}><Icon name="close"/></button>
+        </div>}
+        <Suspense fallback={<div className="archive-startup" role="status" aria-label="正在载入首页"/>}>
+        <ArchiveShelf page={activeRoute === 'shelf' ? null : activeRoute}
+            onOpen={page => {if (page === 'calendar') setCalendarView('week'); setRoute(page)}}
+            onBack={() => setRoute('shelf')} onSettings={() => openSettings()}
+            unread={hasUnread} tools={<>
+                {canOpenPages && <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
+                <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab}
+                    onPage={openPage} onSettings={openSettings}/>
+                <button type="button" className="archive-icon-button" title="设置" aria-label="设置"
+                    aria-current={activeRoute === 'settings' ? 'page' : undefined}
+                    onClick={() => openSettings()}><Icon name="settings"/></button>
+            </>}>
+        <main className="archive-content main-content" ref={main} tabIndex={-1}>
+            {activeRoute === 'settings' ? <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
+                account={account} onAccount={changeAccount} onTab={next => {
+                    setTab(next)
+                    setRoute('settings')
+                }} onProfileChange={changeProfile}
+                onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
+                <div className="archive-state" role="status">正在载入…</div> : accountError ?
+                <div className="archive-state"><p role="alert">{accountError}</p>
+                    <button type="button" className="secondary-button" onClick={() => {
+                        setAccountError('')
+                        setAccountRequest(value => value + 1)
+                    }}>重新读取账号状态</button>
+                </div> : canOpenPages && activeRoute !== 'shelf' && <>
+                    {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
+                        onOpenNotice={openNotice} onOpenMail={openMail}/>}
+                    {activeRoute === 'calendar' && <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
+                    {activeRoute === 'todos' && <TodosPage key={username}/>}
+                    <Suspense fallback={<div className="archive-state" role="status">正在载入{pages[activeRoute].label}…</div>}>
+                        {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
+                            onNoticeOpened={() => setNotice(null)} onLogin={() => openSettings('account')}/>}
+                        {activeRoute === 'mail' && <MailboxPage key={username} initialMail={mail}
+                            onInitialMailOpened={() => setMail(null)} onSettings={() => openSettings('mail')}/>}
+                        {activeRoute === 'chat' && <ChatPage key={username} username={username}
+                            onOpenNotice={openNotice} onSettings={() => openSettings('llm')}/>}
+                    </Suspense>
+                </>}
+        </main>
+        </ArchiveShelf>
+        </Suspense>
+    </div>
+}

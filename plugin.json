@@ -1,9 +1,9 @@
 {
     "apiVersion": 1,
     "id": "fdunav.endfield-ui",
-    "name": "Endfield UI",
-    "version": "1.0.0",
-    "description": "终末地风格 FduNav 终端界面。",
+    "name": "FduNav 档案终端",
+    "version": "1.4.4",
+    "description": "以校园档案为主题的 FduNav 整窗界面。",
     "permissions": [
         "accounts", "appInfo", "calendar", "campusCard", "chat", "generalSettings",
         "library", "llm", "mail", "memory", "messagePreferences", "notices",
