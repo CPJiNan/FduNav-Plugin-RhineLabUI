@@ -131,7 +131,6 @@
     display: flex;
     align-items: center;
     gap: var(--gap);
-    animation: welcome-hold 3.7s both;
 }
 
 .welcome-compass {
@@ -179,15 +178,6 @@
     }
     to {
         transform: translateX(0);
-    }
-}
-
-@keyframes welcome-hold {
-    0%, 93% {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
     }
 }
 
@@ -451,7 +441,7 @@
     border-bottom: 1px solid #ada89988;
 }
 
-.shelf-index:focus-visible, .archive-index-trigger:focus-visible {
+.shelf-index:focus-visible, .shelf-open:focus-visible, .archive-index-trigger:focus-visible {
     outline: none;
     text-decoration: underline;
     text-underline-offset: .25em;

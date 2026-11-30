@@ -11,8 +11,8 @@ const motionPreference = '(prefers-reduced-motion: reduce)'
 const pad = (n: number, length = 2) => String(n).padStart(length, '0')
 const cellIndex = new Map(cells.map(item => [entryKey(item.entry), item]))
 
-export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread, tools, children}: {
-    entry: ShelfEntry | null; onOpen: (entry: ShelfEntry) => void; onBack: () => void
+export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettings, unread, tools, children}: {
+    entry: ShelfEntry | null; onOpen: (entry: ShelfEntry) => void; onBack: () => void; backLabel: string
     onSettings: () => void; unread: boolean; tools: ReactNode; children: ReactNode
 }) {
     const canvas = useRef<HTMLCanvasElement>(null)
@@ -25,7 +25,7 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
         entry || sessionStorage.getItem(welcomeSession) || matchMedia(motionPreference).matches ? 'done' : 'welcome')
     const pending = useRef<(() => void) | null>(null)
     const dialog = useRef<HTMLDialogElement>(null)
-    const indexTrigger = useRef<HTMLButtonElement>(null)
+    const openButton = useRef<HTMLButtonElement>(null)
     const backButton = useRef<HTMLButtonElement>(null)
     const wasOpen = useRef(false)
     const drag = useRef<{ x: number; y: number; start: Cell; cell: Cell | null; moved: boolean } | null>(null)
@@ -100,10 +100,16 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
             wasOpen.current = true
         } else {
             controller.current?.surface(false)
-            if (wasOpen.current) indexTrigger.current?.focus({preventScroll: true})
+            if (wasOpen.current) openButton.current?.focus({preventScroll: true})
             wasOpen.current = false
         }
     }, [entryId])
+
+    useEffect(() => {
+        if (intro === 'done' && document.activeElement === document.body) {
+            openButton.current?.focus({preventScroll: true})
+        }
+    }, [intro])
 
     function preview(next: Cell | null) {
         controller.current?.hover(next)
@@ -134,8 +140,13 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
         return nearest
     }
 
+    function selectForOpening(next: Cell) {
+        select(next)
+        openButton.current?.focus({preventScroll: true})
+    }
+
     function move(row: number, slot: number) {
-        if (!pending.current) select({row: chosen.row + row, slot: chosen.slot + slot})
+        if (!pending.current) selectForOpening({row: chosen.row + row, slot: chosen.slot + slot})
     }
 
     useEffect(() => {
@@ -160,8 +171,8 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
             else if (event.key === '/') dialog.current?.showModal()
             else if (event.key === 'ArrowLeft') move(0, -1)
             else if (event.key === 'ArrowRight') move(0, 1)
-            else if (event.key === 'ArrowUp') move(-1, 0)
-            else if (event.key === 'ArrowDown') move(1, 0)
+            else if (event.key === 'ArrowUp') move(1, 0)
+            else if (event.key === 'ArrowDown') move(-1, 0)
             else if (event.key === 'Enter' && !(event.target instanceof HTMLElement && event.target.closest('button, a'))) open(hover ?? chosen)
             else return
             event.preventDefault()
@@ -216,13 +227,13 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
             snapTimer.current = window.setTimeout(() => select(nearest), 145)
         }}/>
         <div className="shelf-haze" aria-hidden="true"/>
-        {intro !== 'done' && <Welcome leaving={intro === 'arrival'} onDrawn={() => setIntro('arrival')}/>}
+        {intro !== 'done' && <Welcome leaving={intro === 'arrival'} onComplete={() => setIntro('arrival')}/>}
         {!entry && !opening && <>
             <header className="shelf-header">
                 <div className="shelf-brand"><b>FDUNAV</b><small>CAMPUS
                     INFORMATION</small><span>ARCHIVE <strong>OS</strong></span></div>
                 {intro === 'done' && <div className="shelf-tools">
-                    <button type="button" className="shelf-index" ref={indexTrigger} aria-keyshortcuts="/"
+                    <button type="button" className="shelf-index" aria-keyshortcuts="/"
                             onClick={() => dialog.current?.showModal()}>栏目索引
                     </button>
                     <button type="button" className="shelf-icon-button" aria-label="设置" onClick={onSettings}>
@@ -240,7 +251,8 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
                         key={entryKey(section.entry)}>{entryMeta(section.entry).label}{section.entry.kind === 'page' && section.entry.page === 'notices' && unread && ' ·'}</b>
                     </div>
                     <small>REFERENCE AREA</small></div>
-                <button onClick={() => open(hover ?? chosen)}>打开栏目 ⟶</button>
+                <button type="button" className="shelf-open" ref={openButton} aria-keyshortcuts="Enter"
+                        onClick={() => open(hover ?? chosen)}>打开栏目 ⟶</button>
             </div>
             <footer className="shelf-footer">
                 <div><small>ARCHIVE / SELECT</small>
@@ -252,14 +264,14 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
                     {section.group.entries.map((item, i) => <button key={entryKey(item)}
                                                                     aria-label={entryMeta(item).label}
                                                                     aria-pressed={i === section.slotIndex}
-                                                                    onClick={() => select(cellFor(section.rowIndex, i, chosen))}>│</button>)}
+                                                                    onClick={() => selectForOpening(cellFor(section.rowIndex, i, chosen))}>│</button>)}
                     <button aria-label="下一份档案" onClick={() => move(0, 1)}>→</button>
                 </div>
                 <div className="shelf-rows">
-                    <button aria-label="上一行" onClick={() => move(-1, 0)}>↑</button>
+                    <button aria-label="上一行" onClick={() => move(1, 0)}>↑</button>
                     <div><small>ROW {pad(section.rowIndex + 1)} / {pad(rows.length)}</small><b>{section.group.title}</b>
                     </div>
-                    <button aria-label="下一行" onClick={() => move(1, 0)}>↓</button>
+                    <button aria-label="下一行" onClick={() => move(-1, 0)}>↓</button>
                 </div>
                 <strong>POWERED BY FDUNAV ━</strong>
             </footer>
@@ -271,8 +283,8 @@ export default function ArchiveShelf({entry, onOpen, onBack, onSettings, unread,
         {entry && openMeta && <div className="shelf-document" key="document">
             <header className="document-bar">
                 <button type="button" ref={backButton} className="shelf-icon-button document-back"
-                        aria-label="返回档案架" aria-keyshortcuts="Escape" onClick={onBack}>
-                    <Icon name="arrow"/><span className="shelf-tooltip" aria-hidden="true">返回档案架</span>
+                        aria-label={backLabel} aria-keyshortcuts="Escape" onClick={onBack}>
+                    <Icon name="arrow"/><span className="shelf-tooltip" aria-hidden="true">{backLabel}</span>
                 </button>
                 <div className="document-name"><small>FDUNAV
                     / {entry.kind === 'page' ? `NO.${pad(openCell?.number ?? 0, 3)}` : 'SYSTEM'}</small>
