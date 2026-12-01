@@ -54,7 +54,9 @@ export function WindowBar({client, onAction}: {
             <span className="archive-edition">校园档案终端</span>
         </div>
         <div className="archive-window-controls" aria-label="窗口控制"
-             onMouseDown={event => {if (event.button === 0) event.preventDefault()}}>
+             onMouseDown={event => {
+                 if (event.button === 0) event.preventDefault()
+             }}>
             <button type="button" className="window-button" aria-label="最小化" title="最小化"
                     onClick={() => onAction(client.window.minimize)}><Icon name="minimize"/></button>
             <button type="button" className="window-button" aria-label={maximizeLabel} title={maximizeLabel}

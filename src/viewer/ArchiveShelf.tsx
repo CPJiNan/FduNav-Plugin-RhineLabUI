@@ -252,7 +252,8 @@ export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettin
                     </div>
                     <small>REFERENCE AREA</small></div>
                 <button type="button" className="shelf-open" ref={openButton} aria-keyshortcuts="Enter"
-                        onClick={() => open(hover ?? chosen)}>打开栏目 ⟶</button>
+                        onClick={() => open(hover ?? chosen)}>打开栏目 ⟶
+                </button>
             </div>
             <footer className="shelf-footer">
                 <div><small>ARCHIVE / SELECT</small>
