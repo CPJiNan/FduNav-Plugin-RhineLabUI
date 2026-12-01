@@ -1,4 +1,4 @@
-import type {CSSProperties} from 'react'
+import {type CSSProperties, useEffect, useRef} from 'react'
 
 const letters: Record<string, [number, string]> = {
     W: [49, 'M3 7 L13 52 L25 20 L36 52 L46 7'],
@@ -26,11 +26,11 @@ const strokes = [...message].map((letter, index) => {
                           style={{'--letter-delay': `${index * 55}ms`} as CSSProperties}/>
 })
 
-export function Welcome({leaving, onDrawn}: { leaving: boolean; onDrawn: () => void }) {
-    return <div className="shelf-welcome" data-leaving={leaving} role="status" aria-label={message}
-                onAnimationEnd={event => {
-                    if (event.animationName === 'welcome-hold') onDrawn()
-                }}>
+export function Welcome({leaving, onComplete}: { leaving: boolean; onComplete: () => void }) {
+    const holdTimer = useRef(0)
+    useEffect(() => () => window.clearTimeout(holdTimer.current), [])
+
+    return <div className="shelf-welcome" data-leaving={leaving} role="status" aria-label={message}>
         <div className="welcome-pair" aria-hidden="true">
             <svg className="welcome-compass" viewBox="0 0 512 512" fill="none" stroke="currentColor"
                  strokeWidth="33" strokeLinejoin="round" strokeLinecap="round">
@@ -38,7 +38,12 @@ export function Welcome({leaving, onDrawn}: { leaving: boolean; onDrawn: () => v
                 <path className="compass-needle" d="M322 189l-33 100-100 33 33-100Z" pathLength="1"/>
             </svg>
             <svg className="welcome-words" viewBox={`0 0 ${width} 64`} fill="none" stroke="currentColor"
-                 strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round">{strokes}</svg>
+                 strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round"
+                 onAnimationEnd={event => {
+                     if (event.target === event.currentTarget.lastElementChild && event.animationName === 'welcome-draw') {
+                         holdTimer.current = window.setTimeout(onComplete, 800)
+                     }
+                 }}>{strokes}</svg>
         </div>
     </div>
 }

@@ -18,14 +18,14 @@ import type {ShelfEntry} from './viewer/shelf-sections'
 
 const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
 
-type Route = BuiltinPage | 'settings' | 'shelf'
+type Route = BuiltinPage | 'shelf'
 const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module => ({default: module.ChatPage})))
 const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
 const NoticesPage = lazy(() => import('@host/renderer/src/NoticesPage').then(module => ({default: module.NoticesPage})))
 
 export function App({client, services}: { client: PluginClient; services: PluginServices }) {
     const [route, setRoute] = useState<Route>('shelf')
-    const [tab, setTab] = useState<SettingsTab>('general')
+    const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
     const [account, setAccount] = useState<AccountState | null>(null)
     const [accountError, setAccountError] = useState('')
     const [accountRequest, setAccountRequest] = useState(0)
@@ -42,9 +42,11 @@ export function App({client, services}: { client: PluginClient; services: Plugin
     const loading = (!account && !accountError) || (!!username && !currentProfile)
     const canOpenPages = !!username && currentProfile?.valid === true
     const requiredTab = !username ? 'account' : canOpenPages ? null : 'messages'
-    const activeRoute = route !== 'shelf' && (route === 'settings' || (!loading && account && requiredTab)) ? 'settings' : route
-    const activeTab = route === 'settings' && tabAllowed(tab, requiredTab)
-        ? tab : requiredTab ?? 'general'
+    const activeRoute = settingsTab !== null || (route !== 'shelf' && !loading && account && requiredTab)
+        ? 'settings' : route
+    const activeTab = settingsTab !== null && tabAllowed(settingsTab, requiredTab)
+        ? settingsTab : requiredTab ?? 'general'
+    const returnPage = settingsTab !== null && canOpenPages && route !== 'shelf' ? route : null
     const hasUnread = !!username && unread?.username === username && unread.unread
     const openEntry: ShelfEntry | null = activeRoute === 'shelf'
         ? null
@@ -104,20 +106,26 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         setUnread(null)
         setNotice(null)
         setMail(null)
+        setSettingsTab(null)
         setRoute('dashboard')
     }
 
     function openPage(page: BuiltinPage, initialView: CalendarView = 'week') {
         if (!canOpenPages) return
         if (page === 'calendar') setCalendarView(initialView)
+        setSettingsTab(null)
         setRoute(page)
         main.current?.focus({preventScroll: true})
     }
 
     function openSettings(next: SettingsTab = requiredTab ?? 'general') {
-        setTab(next)
-        setRoute('settings')
+        setSettingsTab(next)
         main.current?.focus({preventScroll: true})
+    }
+
+    function goBack() {
+        setSettingsTab(null)
+        setRoute(returnPage ?? 'shelf')
     }
 
     function openNotice(item: Notice) {
@@ -145,7 +153,10 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         if (!username) return
         const valid = validateRequiredMessagePreferences(value).ok
         setProfile({username, valid})
-        if (valid && requiredTab === 'messages') setRoute('dashboard')
+        if (valid && requiredTab === 'messages') {
+            setSettingsTab(null)
+            setRoute('dashboard')
+        }
     }, [username, requiredTab])
 
     return <div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
@@ -165,7 +176,8 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                                   setRoute(next.page)
                               }
                           }}
-                          onBack={() => setRoute('shelf')} onSettings={() => openSettings()}
+                          onBack={goBack} backLabel={returnPage ? `返回${pages[returnPage].label}` : '返回档案架'}
+                          onSettings={() => openSettings()}
                           unread={hasUnread} tools={<>
                 {canOpenPages && <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
                 <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab}
@@ -177,10 +189,8 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                 <main className="archive-content main-content" ref={main} tabIndex={-1}>
                     {activeRoute === 'settings' ?
                         <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
-                                  account={account} onAccount={changeAccount} onTab={next => {
-                            setTab(next)
-                            setRoute('settings')
-                        }} onProfileChange={changeProfile}
+                                  account={account} onAccount={changeAccount} onTab={setSettingsTab}
+                                  onProfileChange={changeProfile}
                                   onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
                             <div className="archive-state" role="status">正在载入…</div> : accountError ?
                                 <div className="archive-state"><p role="alert">{accountError}</p>

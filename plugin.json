@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "top.cpjinan.rhinelabui",
   "name": "莱茵生命 UI",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "description": "莱茵生命主题的 FduNav 整窗界面。",
   "permissions": [
     "accounts",
