@@ -33,10 +33,10 @@ export function tabAllowed(tab: SettingsTab, required: SettingsRequirement) {
     return !required || tab === required || tab === 'account' || tab === 'plugins' || tab === 'about'
 }
 
-export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount, onProfileChange, onManager}: {
+export function Settings({tab, requiredTab, signedIn, account, plugins, onTab, onAccount, onProfileChange}: {
     tab: SettingsTab; requiredTab: SettingsRequirement; signedIn: boolean; account: AccountState | null;
-    onTab: (tab: SettingsTab) => void; onAccount: (state: AccountState) => void;
-    onProfileChange: (value: MessagePreferences) => void; onManager: () => void
+    plugins: ReactNode; onTab: (tab: SettingsTab) => void; onAccount: (state: AccountState) => void;
+    onProfileChange: (value: MessagePreferences) => void
 }) {
     function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
         const available = settingsTabs.filter(item => tabAllowed(item.id, requiredTab))
@@ -62,11 +62,7 @@ export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount,
         llm: <LlmPanel active/>,
         research: <ResearchPanel active/>,
         mail: <MailPanel active campusUsername={account?.username ?? undefined}/>,
-        plugins: <div className="archive-plugin-manager">
-            <p>RhineLabUI 无权访问插件管理器，点击按钮后将重启界面并进入安全模式。</p>
-            <button type="button" className="primary-button" onClick={onManager}><Icon name="puzzle"/>打开插件管理器
-            </button>
-        </div>,
+        plugins,
         about: <AboutPanel/>
     }
 
