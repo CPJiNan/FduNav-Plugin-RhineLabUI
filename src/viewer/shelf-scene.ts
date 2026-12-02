@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {type Cell, entryMeta, sectionAt} from './shelf-sections'
+import type {Cell, ShelfSections} from './shelf-sections'
 
 const smooth = (value: number) => {
     const t = T.MathUtils.clamp(value, 0, 1)
@@ -25,7 +25,8 @@ function field(slot: number, row: number) {
         * (.25 + .75 * Math.exp(-.5 * (row / .55) ** 2))
 }
 
-export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () => void, failed: () => void) {
+export function createShelf(canvas: HTMLCanvasElement, initial: Cell, sections: ShelfSections, ready: () => void, failed: () => void) {
+    const {entryMeta, sectionAt} = sections
     const renderer = new T.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'})
     renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
@@ -112,7 +113,9 @@ export function createShelf(canvas: HTMLCanvasElement, initial: Cell, ready: () 
         ink.font = 'bold 36px Arial'
         ink.fillText('FDUNAV', 15, 54)
         ink.font = '24px sans-serif'
-        ink.fillText(entryMeta(entry).label, 367, 54)
+        ink.textAlign = 'right'
+        ink.fillText(entryMeta(entry).label, 497, 54, 330)
+        ink.textAlign = 'left'
         ink.fillRect(15, 88, 482, 2)
         ink.font = '64px Arial'
         ink.fillText('NO.' + String(number).padStart(3, '0'), 14, 184)

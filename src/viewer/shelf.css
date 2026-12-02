@@ -421,6 +421,10 @@
     animation: document-reveal .32s ease-out;
 }
 
+.shelf-document[data-static] {
+    animation: none;
+}
+
 @keyframes document-reveal {
     from {
         opacity: 0;
@@ -448,6 +452,7 @@
 }
 
 .document-name {
+    min-width: 0;
     line-height: 1.25;
 }
 
@@ -456,7 +461,10 @@
 }
 
 .document-name strong {
+    overflow: hidden;
     font-size: clamp(16px, 2.2vh, 26px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .document-tools {

@@ -1,11 +1,11 @@
-import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react'
+import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import type {PluginClient} from '@host/plugin-sdk'
 import type {AccountState} from '@host/shared/accounts'
 import type {CalendarView} from '@host/shared/calendar'
 import type {MailItem} from '@host/shared/mail'
 import {type MessagePreferences, validateRequiredMessagePreferences} from '@host/shared/message-preferences'
 import type {Notice, NoticeRef} from '@host/shared/notices'
-import type {BuiltinPage, PluginServices} from '@host/shared/plugins'
+import type {BuiltinPage, PluginPageLink, PluginServices} from '@host/shared/plugins'
 import {CalendarPage} from '@host/renderer/src/CalendarPage'
 import {DashboardPage} from '@host/renderer/src/DashboardPage'
 import {Icon} from '@host/renderer/src/Icon'
@@ -14,17 +14,20 @@ import {TodosPage} from '@host/renderer/src/TodosPage'
 import {ArchiveIndex, pages, WindowBar} from './Archive'
 import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
 import {Settings, type SettingsTab, tabAllowed} from './Settings'
-import type {ShelfEntry} from './viewer/shelf-sections'
+import {createSections, type PluginPageRoute, type ShelfEntry} from './viewer/shelf-sections'
 
 const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
 
-type Route = BuiltinPage | 'shelf'
+type Route = BuiltinPage | 'shelf' | PluginPageRoute
+const isPluginRoute = (route: string): route is PluginPageRoute => route.startsWith('plugin.')
 const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module => ({default: module.ChatPage})))
 const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
 const NoticesPage = lazy(() => import('@host/renderer/src/NoticesPage').then(module => ({default: module.NoticesPage})))
 
 export function App({client, services}: { client: PluginClient; services: PluginServices }) {
     const [route, setRoute] = useState<Route>('shelf')
+    const pluginPages = useMemo<PluginPageLink[]>(() => client.state.pages ?? [], [client])
+    const sections = useMemo(() => createSections(pluginPages), [pluginPages])
     const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
     const [account, setAccount] = useState<AccountState | null>(null)
     const [accountError, setAccountError] = useState('')
@@ -52,7 +55,15 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         ? null
         : activeRoute === 'settings'
             ? {kind: 'setting', tab: activeTab}
-            : {kind: 'page', page: activeRoute}
+            : isPluginRoute(activeRoute)
+                ? {kind: 'plugin', route: activeRoute, title: labelFor(activeRoute)}
+                : {kind: 'page', page: activeRoute}
+
+    function labelFor(target: Route) {
+        if (target === 'shelf') return '档案架'
+        if (isPluginRoute(target)) return pluginPages.find(page => page.route === target)?.title ?? '插件页面'
+        return pages[target].label
+    }
 
     useEffect(() => {
         client.ready()
@@ -97,6 +108,30 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         if (main.current) main.current.scrollTop = 0
     }, [activeRoute])
 
+    useEffect(() => {
+        let active = true
+        let dispose: (() => void) | undefined
+        void client.pages.onNavigate(next => {
+            if (!active || !canOpenPages) return
+            if (next.startsWith('page.')) {
+                const page = next.slice(5)
+                if (page in pages) openPage(page as BuiltinPage)
+            } else if (next.startsWith('settings.')) {
+                const tab = next.slice(9) as SettingsTab
+                if (tabAllowed(tab, requiredTab)) openSettings(tab)
+            } else if (isPluginRoute(next)) {
+                openPluginPage(next)
+            }
+        }).then(stop => {
+            if (active) dispose = stop
+            else stop()
+        }).catch(() => undefined)
+        return () => {
+            active = false
+            dispose?.()
+        }
+    }, [client, canOpenPages, requiredTab])
+
     function changeAccount(next: AccountState) {
         accountChanged.current = true
         setAccount(next)
@@ -115,6 +150,13 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         if (page === 'calendar') setCalendarView(initialView)
         setSettingsTab(null)
         setRoute(page)
+        main.current?.focus({preventScroll: true})
+    }
+
+    function openPluginPage(next: PluginPageRoute) {
+        if (!canOpenPages) return
+        setSettingsTab(null)
+        setRoute(next)
         main.current?.focus({preventScroll: true})
     }
 
@@ -168,20 +210,23 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                     onClick={() => setWindowError('')}><Icon name="close"/></button>
         </div>}
         <Suspense fallback={<div className="archive-startup" role="status" aria-label="正在载入首页"/>}>
-            <ArchiveShelf entry={openEntry}
+            <ArchiveShelf sections={sections} entry={openEntry}
                           onOpen={next => {
                               if (next.kind === 'setting') openSettings(next.tab)
+                              else if (next.kind === 'plugin') openPluginPage(next.route)
                               else {
                                   if (next.page === 'calendar') setCalendarView('week')
                                   setRoute(next.page)
                               }
                           }}
-                          onBack={goBack} backLabel={returnPage ? `返回${pages[returnPage].label}` : '返回档案架'}
+                          onBack={goBack} backLabel={returnPage ? `返回${labelFor(returnPage)}` : '返回档案架'}
                           onSettings={() => openSettings()}
                           unread={hasUnread} tools={<>
-                {canOpenPages && <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
-                <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab}
-                              onPage={openPage} onSettings={openSettings}/>
+                {canOpenPages && !isPluginRoute(activeRoute) &&
+                    <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
+                <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab} pluginPages={pluginPages}
+                              onPage={openPage} onPluginPage={openPluginPage} onSettings={openSettings}
+                              disabled={isPluginRoute(activeRoute)}/>
                 <button type="button" className="archive-icon-button" title="设置" aria-label="设置"
                         aria-current={activeRoute === 'settings' ? 'page' : undefined}
                         onClick={() => openSettings()}><Icon name="settings"/></button>
@@ -206,8 +251,10 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                                 {activeRoute === 'calendar' &&
                                     <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
                                 {activeRoute === 'todos' && <TodosPage key={username}/>}
+                                {isPluginRoute(activeRoute) &&
+                                    <PluginPageHost key={activeRoute} client={client} route={activeRoute}/>}
                                 <Suspense fallback={<div className="archive-state"
-                                                         role="status">正在载入{pages[activeRoute].label}…</div>}>
+                                                         role="status">正在载入{labelFor(activeRoute)}…</div>}>
                                     {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
                                                                                onNoticeOpened={() => setNotice(null)}
                                                                                onLogin={() => openSettings('account')}/>}
@@ -222,5 +269,41 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                 </main>
             </ArchiveShelf>
         </Suspense>
+    </div>
+}
+
+function PluginPageHost({client, route}: { client: PluginClient; route: PluginPageRoute }) {
+    const host = useRef<HTMLDivElement>(null)
+    const [error, setError] = useState('')
+    useEffect(() => {
+        const element = host.current
+        if (!element) return
+        let active = true
+        let frame = 0
+        const region = () => {
+            const rect = element.getBoundingClientRect()
+            return {x: rect.left, y: rect.top, width: rect.width, height: rect.height}
+        }
+        void client.pages.open(route, region()).catch(reason => {
+            if (active) setError(reason instanceof Error ? reason.message : '无法打开插件页面。')
+        })
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(frame)
+            frame = requestAnimationFrame(() => {
+                void client.pages.setRegion(region()).catch(() => undefined)
+            })
+        })
+        observer.observe(element)
+        return () => {
+            active = false
+            observer.disconnect()
+            cancelAnimationFrame(frame)
+            void client.pages.close().catch(() => undefined)
+        }
+    }, [client, route])
+    return <div className="archive-plugin-page" ref={host}>
+        {error
+            ? <div className="archive-state"><p role="alert">{error}</p></div>
+            : <div className="archive-state" role="status">正在载入插件页面…</div>}
     </div>
 }

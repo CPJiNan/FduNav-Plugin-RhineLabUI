@@ -2,19 +2,30 @@ import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {Icon} from '@host/renderer/src/Icon'
 import {createShelf} from './shelf-scene'
 import {Welcome} from './Welcome'
-import {type Cell, cellFor, cells, entryKey, entryMeta, rows, sectionAt, type ShelfEntry} from './shelf-sections'
+import {type Cell, type ShelfEntry, type ShelfSections} from './shelf-sections'
 import './shelf.css'
 
 const first: Cell = {row: 0, slot: 0}
 const welcomeSession = 'fdunav.archive.welcome'
 const motionPreference = '(prefers-reduced-motion: reduce)'
 const pad = (n: number, length = 2) => String(n).padStart(length, '0')
-const cellIndex = new Map(cells.map(item => [entryKey(item.entry), item]))
 
-export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettings, unread, tools, children}: {
+export default function ArchiveShelf({
+                                         sections,
+                                         entry,
+                                         onOpen,
+                                         onBack,
+                                         backLabel,
+                                         onSettings,
+                                         unread,
+                                         tools,
+                                         children
+                                     }: {
+    sections: ShelfSections;
     entry: ShelfEntry | null; onOpen: (entry: ShelfEntry) => void; onBack: () => void; backLabel: string
     onSettings: () => void; unread: boolean; tools: ReactNode; children: ReactNode
 }) {
+    const {cells, rows, sectionAt, entryKey, entryMeta, cellFor, cellIndex} = sections
     const canvas = useRef<HTMLCanvasElement>(null)
     const controller = useRef<ReturnType<typeof createShelf> | null>(null)
     const [chosen, setChosen] = useState(first)
@@ -70,7 +81,7 @@ export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettin
         }
 
         try {
-            controller.current = createShelf(canvas.current!, first, () => setStatus('ready'), fail)
+            controller.current = createShelf(canvas.current!, first, sections, () => setStatus('ready'), fail)
         } catch {
             fail()
         }
@@ -80,7 +91,7 @@ export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettin
             controller.current = null;
             pending.current = null
         }
-    }, [])
+    }, [sections])
 
     function select(next: Cell, position = next) {
         window.clearTimeout(snapTimer.current)
@@ -281,15 +292,16 @@ export default function ArchiveShelf({entry, onOpen, onBack, backLabel, onSettin
                                           role="status">{status === 'loading' ? '正在载入档案架…' : '三维视图不可用，可通过栏目索引打开档案'}</small>}
         </>}
         {opening && <span className="sr-only" role="status">正在打开{entryMeta(sectionAt(chosen).entry).label}</span>}
-        {entry && openMeta && <div className="shelf-document" key="document">
+        {entry && openMeta &&
+            <div className="shelf-document" key="document" data-static={entry.kind === 'plugin' ? '' : undefined}>
             <header className="document-bar">
                 <button type="button" ref={backButton} className="shelf-icon-button document-back"
                         aria-label={backLabel} aria-keyshortcuts="Escape" onClick={onBack}>
                     <Icon name="arrow"/><span className="shelf-tooltip" aria-hidden="true">{backLabel}</span>
                 </button>
                 <div className="document-name"><small>FDUNAV
-                    / {entry.kind === 'page' ? `NO.${pad(openCell?.number ?? 0, 3)}` : 'SYSTEM'}</small>
-                    <strong>{entry.kind === 'page' ? openMeta.label : `设置 / ${openMeta.label}`}</strong></div>
+                    / {entry.kind === 'setting' ? 'SYSTEM' : `${entry.kind === 'plugin' ? 'EXT' : 'NO'}.${pad(openCell?.number ?? 0, 3)}`}</small>
+                    <strong>{entry.kind === 'setting' ? `设置 / ${openMeta.label}` : openMeta.label}</strong></div>
                 <div className="document-tools">{tools}</div>
             </header>
             {children}

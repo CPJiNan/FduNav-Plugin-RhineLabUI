@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react'
 import type {PluginClient} from '@host/plugin-sdk'
-import type {BuiltinPage} from '@host/shared/plugins'
+import type {BuiltinPage, PluginPageLink} from '@host/shared/plugins'
 import {Icon} from '@host/renderer/src/Icon'
 import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} from './Settings'
+import type {PluginPageRoute} from './viewer/shelf-sections'
 
 export const pages = {
     dashboard: {label: '仪盘表', icon: 'dashboard', keyword: 'dashboard 首页 校园'},
@@ -68,9 +69,18 @@ export function WindowBar({client, onAction}: {
     </header>
 }
 
-export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
-    canOpenPages: boolean; requiredTab: SettingsRequirement; onPage: (page: BuiltinPage) => void;
-    onSettings: (tab: SettingsTab) => void
+export function ArchiveIndex({
+                                 canOpenPages,
+                                 requiredTab,
+                                 pluginPages,
+                                 onPage,
+                                 onPluginPage,
+                                 onSettings,
+                                 disabled = false
+                             }: {
+    canOpenPages: boolean; requiredTab: SettingsRequirement; pluginPages: readonly PluginPageLink[];
+    onPage: (page: BuiltinPage) => void; onPluginPage: (route: PluginPageRoute) => void;
+    onSettings: (tab: SettingsTab) => void; disabled?: boolean
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const input = useRef<HTMLInputElement>(null)
@@ -80,10 +90,13 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
         const {label, keyword} = pages[page]
         return `${label} ${keyword}`.includes(term)
     }) : []
+    const availablePlugins = canOpenPages ? pluginPages.filter(({title, pluginName, route}) =>
+        `${title} ${pluginName} ${route}`.toLowerCase().includes(term)) : []
     const availableSettings = settingsTabs.filter(({id, label}) =>
         tabAllowed(id, requiredTab) && `设置 ${label} ${id}`.includes(term))
 
     function openIndex() {
+        if (disabled) return
         const modal = dialog.current
         if (modal && !modal.open) modal.showModal()
         input.current?.focus()
@@ -92,7 +105,7 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
     useEffect(() => {
         function keyboard(event: KeyboardEvent) {
             const modal = dialog.current
-            if (!modal || event.defaultPrevented || event.repeat || !(event.ctrlKey || event.metaKey) ||
+            if (disabled || !modal || event.defaultPrevented || event.repeat || !(event.ctrlKey || event.metaKey) ||
                 event.key.toLowerCase() !== 'k' || (document.querySelector('dialog:modal') && !modal.open)) return
             event.preventDefault()
             openIndex()
@@ -100,12 +113,14 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
 
         window.addEventListener('keydown', keyboard)
         return () => window.removeEventListener('keydown', keyboard)
-    }, [])
+    }, [disabled])
 
     function select(action: () => void) {
         dialog.current?.close()
         action()
     }
+
+    if (disabled) return null
 
     return <>
         <button type="button" className="archive-index-trigger" aria-label="搜索"
@@ -124,26 +139,35 @@ export function ArchiveIndex({canOpenPages, requiredTab, onPage, onSettings}: {
                 event.preventDefault()
                 if (!term) return
                 const [page] = availablePages
+                const [plugin] = availablePlugins
                 const [setting] = availableSettings
                 if (page) select(() => onPage(page))
+                else if (plugin) select(() => onPluginPage(plugin.route))
                 else if (setting) select(() => onSettings(setting.id))
             }}>
                 <Icon name="search"/>
                 <input type="search" ref={input} aria-label="输入功能名称" placeholder="输入功能名称"
                        value={query} onChange={event => setQuery(event.target.value)}/>
                 <button type="submit" className="archive-icon-button" aria-label="打开第一个结果"
-                        disabled={!term || (!availablePages.length && !availableSettings.length)}><Icon name="chevron"/>
+                        disabled={!term || (!availablePages.length && !availablePlugins.length && !availableSettings.length)}>
+                    <Icon name="chevron"/>
                 </button>
             </form>
             <div className="archive-index-results">
                 {availablePages.map(page => <button type="button" key={page} onClick={() => select(() => onPage(page))}>
                     <Icon name={pages[page].icon}/><span>{pages[page].label}</span><Icon name="chevron"/>
                 </button>)}
+                {availablePlugins.map(page => <button type="button" key={page.route}
+                                                      onClick={() => select(() => onPluginPage(page.route))}>
+                    <Icon name="panel"/><span>{page.title}</span><small>{page.pluginName}</small>
+                    <Icon name="chevron"/>
+                </button>)}
                 {availableSettings.map(({id, label, icon}) =>
                     <button type="button" key={id} onClick={() => select(() => onSettings(id))}>
                         <Icon name={icon}/><span>设置 / {label}</span><Icon name="chevron"/>
                     </button>)}
-                {!availablePages.length && !availableSettings.length && <p role="status">没有找到匹配的功能。</p>}
+                {!availablePages.length && !availablePlugins.length && !availableSettings.length &&
+                    <p role="status">没有找到匹配的功能。</p>}
             </div>
         </dialog>
     </>
