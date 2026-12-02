@@ -294,18 +294,18 @@ export default function ArchiveShelf({
         {opening && <span className="sr-only" role="status">正在打开{entryMeta(sectionAt(chosen).entry).label}</span>}
         {entry && openMeta &&
             <div className="shelf-document" key="document" data-static={entry.kind === 'plugin' ? '' : undefined}>
-            <header className="document-bar">
-                <button type="button" ref={backButton} className="shelf-icon-button document-back"
-                        aria-label={backLabel} aria-keyshortcuts="Escape" onClick={onBack}>
-                    <Icon name="arrow"/><span className="shelf-tooltip" aria-hidden="true">{backLabel}</span>
-                </button>
-                <div className="document-name"><small>FDUNAV
-                    / {entry.kind === 'setting' ? 'SYSTEM' : `${entry.kind === 'plugin' ? 'EXT' : 'NO'}.${pad(openCell?.number ?? 0, 3)}`}</small>
-                    <strong>{entry.kind === 'setting' ? `设置 / ${openMeta.label}` : openMeta.label}</strong></div>
-                <div className="document-tools">{tools}</div>
-            </header>
-            {children}
-        </div>}
+                <header className="document-bar">
+                    <button type="button" ref={backButton} className="shelf-icon-button document-back"
+                            aria-label={backLabel} aria-keyshortcuts="Escape" onClick={onBack}>
+                        <Icon name="arrow"/><span className="shelf-tooltip" aria-hidden="true">{backLabel}</span>
+                    </button>
+                    <div className="document-name"><small>FDUNAV
+                        / {entry.kind === 'setting' ? 'SYSTEM' : `${entry.kind === 'plugin' ? 'EXT' : 'NO'}.${pad(openCell?.number ?? 0, 3)}`}</small>
+                        <strong>{entry.kind === 'setting' ? `设置 / ${openMeta.label}` : openMeta.label}</strong></div>
+                    <div className="document-tools">{tools}</div>
+                </header>
+                {children}
+            </div>}
         <dialog className="shelf-directory" ref={dialog} aria-labelledby="shelf-directory-title">
             <header><h2 id="shelf-directory-title">栏目索引</h2>
                 <button onClick={() => dialog.current?.close()}>关闭</button>

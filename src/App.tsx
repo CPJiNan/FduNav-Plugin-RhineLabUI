@@ -13,7 +13,6 @@ import {SummaryQueuePanel} from '@host/renderer/src/SummaryQueuePanel'
 import {TodosPage} from '@host/renderer/src/TodosPage'
 import {ArchiveIndex, pages, WindowBar} from './Archive'
 import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
-import {PluginManager} from './PluginManager'
 import {Settings, type SettingsTab, tabAllowed} from './Settings'
 import {createSections, type PluginPageRoute, type ShelfEntry} from './viewer/shelf-sections'
 
@@ -235,10 +234,9 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                 <main className="archive-content main-content" ref={main} tabIndex={-1}>
                     {activeRoute === 'settings' ?
                         <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
-                                  account={account} plugins={<PluginManager client={client}
-                                                                            onInstall={() => runWindowAction(client.window.openPluginManager)}/>}
-                                  onAccount={changeAccount} onTab={setSettingsTab}
-                                  onProfileChange={changeProfile}/> : loading ?
+                                  account={account} onAccount={changeAccount} onTab={setSettingsTab}
+                                  onProfileChange={changeProfile}
+                                  onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
                             <div className="archive-state" role="status">正在载入…</div> : accountError ?
                                 <div className="archive-state"><p role="alert">{accountError}</p>
                                     <button type="button" className="secondary-button" onClick={() => {

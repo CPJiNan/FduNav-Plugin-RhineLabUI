@@ -373,7 +373,7 @@ body {
     padding: clamp(.875rem, 2.5vw, 2rem);
 }
 
-.archive-settings-panel > h2 {
+.archive-settings-panel > h2, .archive-plugin-manager > p {
     margin-bottom: 1.125rem;
 }
 
