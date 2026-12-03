@@ -6,7 +6,7 @@ import './viewer.css'
 
 const routes = [
     ['todos', '待办'], ['notices', '通知'], ['calendar', '日历'],
-    ['chat', '聊天'], ['mail', '邮箱'], ['dashboard', '仪盘表']
+    ['chat', '聊天'], ['mail', '邮箱'], ['dashboard', '仪表盘']
 ] as const
 
 export default function ObjectStudy({onBack, onOpen}: { onBack: () => void; onOpen: (page: BuiltinPage) => void }) {

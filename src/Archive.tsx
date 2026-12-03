@@ -6,7 +6,7 @@ import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} fr
 import type {PluginPageRoute} from './viewer/shelf-sections'
 
 export const pages = {
-    dashboard: {label: '仪盘表', icon: 'dashboard', keyword: 'dashboard 首页 校园'},
+    dashboard: {label: '仪表盘', icon: 'dashboard', keyword: 'dashboard 首页 校园'},
     notices: {label: '通知', icon: 'notices', keyword: 'notices 消息 公告 摘要'},
     chat: {label: '聊天', icon: 'chat', keyword: 'chat 会话 对话 助手'},
     mail: {label: '邮箱', icon: 'mail', keyword: 'mail 邮件 收件箱'},
