@@ -5,20 +5,20 @@ import type {CalendarView} from '@host/shared/calendar'
 import type {MailItem} from '@host/shared/mail'
 import {type MessagePreferences, validateRequiredMessagePreferences} from '@host/shared/message-preferences'
 import type {Notice, NoticeRef} from '@host/shared/notices'
-import type {BuiltinPage, PluginPageLink, PluginServices} from '@host/shared/plugins'
+import type {PluginPageLink, PluginServices} from '@host/shared/plugins'
 import {CalendarPage} from '@host/renderer/src/CalendarPage'
 import {DashboardPage} from '@host/renderer/src/DashboardPage'
 import {Icon} from '@host/renderer/src/Icon'
 import {SummaryQueuePanel} from '@host/renderer/src/SummaryQueuePanel'
 import {TodosPage} from '@host/renderer/src/TodosPage'
-import {ArchiveIndex, pages, WindowBar} from './Archive'
+import {type ArchivePage, ArchiveIndex, pages, WindowBar} from './Archive'
 import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
-import {Settings, type SettingsTab, tabAllowed} from './Settings'
+import {Settings, settingsTabs, type SettingsTab, tabAllowed} from './Settings'
 import {createSections, type PluginPageRoute, type ShelfEntry} from './viewer/shelf-sections'
 
 const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
 
-type Route = BuiltinPage | 'shelf' | PluginPageRoute
+type Route = ArchivePage | 'shelf' | PluginPageRoute
 const isPluginRoute = (route: string): route is PluginPageRoute => route.startsWith('plugin.')
 const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module => ({default: module.ChatPage})))
 const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
@@ -115,10 +115,10 @@ export function App({client, services}: { client: PluginClient; services: Plugin
             if (!active || !canOpenPages) return
             if (next.startsWith('page.')) {
                 const page = next.slice(5)
-                if (page in pages) openPage(page as BuiltinPage)
+                if (page in pages) openPage(page as ArchivePage)
             } else if (next.startsWith('settings.')) {
-                const tab = next.slice(9) as SettingsTab
-                if (tabAllowed(tab, requiredTab)) openSettings(tab)
+                const tab = settingsTabs.find(item => next === `settings.${item.id}`)?.id
+                if (tab && tabAllowed(tab, requiredTab)) openSettings(tab)
             } else if (isPluginRoute(next)) {
                 openPluginPage(next)
             }
@@ -145,7 +145,7 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         setRoute('dashboard')
     }
 
-    function openPage(page: BuiltinPage, initialView: CalendarView = 'week') {
+    function openPage(page: ArchivePage, initialView: CalendarView = 'week') {
         if (!canOpenPages) return
         if (page === 'calendar') setCalendarView(initialView)
         setSettingsTab(null)

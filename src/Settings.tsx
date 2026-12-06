@@ -4,6 +4,7 @@ import type {MessagePreferences} from '@host/shared/message-preferences'
 import type {BuiltinSetting} from '@host/shared/plugins'
 import {AboutPanel} from '@host/renderer/src/AboutPanel'
 import {AccountPanel} from '@host/renderer/src/AccountPanel'
+import {DailySettingsPanel} from '@host/renderer/src/DailyReportPage'
 import {GeneralPanel} from '@host/renderer/src/GeneralPanel'
 import {Icon} from '@host/renderer/src/Icon'
 import {LlmPanel} from '@host/renderer/src/LlmPanel'
@@ -18,6 +19,7 @@ export type SettingsRequirement = 'account' | 'messages' | null
 
 export const settingsTabs = [
     {id: 'general', label: '通用', icon: 'settings'},
+    {id: 'daily', label: '日报', icon: 'news'},
     {id: 'notifications', label: '通知', icon: 'notices'},
     {id: 'account', label: '账号', icon: 'user'},
     {id: 'messages', label: '消息偏好', icon: 'tag'},
@@ -54,6 +56,7 @@ export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount,
 
     const panels: Record<SettingsTab, ReactNode> = {
         general: <GeneralPanel/>,
+        daily: <DailySettingsPanel/>,
         notifications: <NotificationSettingsPanel/>,
         account: <AccountPanel account={account} onChange={onAccount}/>,
         messages: <MessagePreferencesPanel key={account?.username} requiredProfile={signedIn}

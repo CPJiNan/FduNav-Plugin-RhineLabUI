@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import type {PluginClient} from '@host/plugin-sdk'
-import type {BuiltinPage, PluginPageLink} from '@host/shared/plugins'
+import type {PluginPageLink} from '@host/shared/plugins'
 import {Icon} from '@host/renderer/src/Icon'
 import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} from './Settings'
 import type {PluginPageRoute} from './viewer/shelf-sections'
@@ -12,7 +12,9 @@ export const pages = {
     mail: {label: '邮箱', icon: 'mail', keyword: 'mail 邮件 收件箱'},
     calendar: {label: '日历', icon: 'calendar', keyword: 'calendar 课表 考试 日程'},
     todos: {label: '待办', icon: 'todo', keyword: 'todos 任务 待办事项'}
-} as const satisfies Record<BuiltinPage, { label: string; icon: string; keyword: string }>
+} as const
+
+export type ArchivePage = keyof typeof pages
 
 export function WindowBar({client, onAction}: {
     client: PluginClient;
@@ -79,14 +81,14 @@ export function ArchiveIndex({
                                  disabled = false
                              }: {
     canOpenPages: boolean; requiredTab: SettingsRequirement; pluginPages: readonly PluginPageLink[];
-    onPage: (page: BuiltinPage) => void; onPluginPage: (route: PluginPageRoute) => void;
+    onPage: (page: ArchivePage) => void; onPluginPage: (route: PluginPageRoute) => void;
     onSettings: (tab: SettingsTab) => void; disabled?: boolean
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const input = useRef<HTMLInputElement>(null)
     const [query, setQuery] = useState('')
     const term = query.trim().toLowerCase()
-    const availablePages = canOpenPages ? (Object.keys(pages) as BuiltinPage[]).filter(page => {
+    const availablePages = canOpenPages ? (Object.keys(pages) as ArchivePage[]).filter(page => {
         const {label, keyword} = pages[page]
         return `${label} ${keyword}`.includes(term)
     }) : []

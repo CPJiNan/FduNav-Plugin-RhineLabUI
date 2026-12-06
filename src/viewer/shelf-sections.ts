@@ -1,11 +1,11 @@
-import type {BuiltinPage, PluginPageLink} from '@host/shared/plugins'
-import {pages} from '../Archive'
+import type {PluginPageLink} from '@host/shared/plugins'
+import {type ArchivePage, pages} from '../Archive'
 import {type SettingsTab, settingsTabs} from '../Settings'
 
 export type PluginPageRoute = `plugin.${string}`
 
 export type ShelfEntry =
-    | { kind: 'page'; page: BuiltinPage }
+    | { kind: 'page'; page: ArchivePage }
     | { kind: 'plugin'; route: PluginPageRoute; title: string }
     | { kind: 'setting'; tab: SettingsTab }
 
