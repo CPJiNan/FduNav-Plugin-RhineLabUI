@@ -1,7 +1,7 @@
 import type {KeyboardEvent, ReactNode} from 'react'
 import type {AccountState} from '@host/shared/accounts'
 import type {MessagePreferences} from '@host/shared/message-preferences'
-import type {BuiltinSetting} from '@host/shared/plugins'
+import type {BuiltinSetting, PluginManagerTab} from '@host/shared/plugins'
 import {AboutPanel} from '@host/renderer/src/AboutPanel'
 import {AccountPanel} from '@host/renderer/src/AccountPanel'
 import {DailySettingsPanel} from '@host/renderer/src/DailyReportPage'
@@ -11,6 +11,7 @@ import {LlmPanel} from '@host/renderer/src/LlmPanel'
 import {MailPanel} from '@host/renderer/src/MailPanel'
 import {MessagePreferencesPanel} from '@host/renderer/src/MessagePreferencesPanel'
 import {NotificationSettingsPanel} from '@host/renderer/src/NotificationSettingsPanel'
+import {PluginPanel} from '@host/renderer/src/plugins/PluginPanel'
 import {ResearchPanel} from '@host/renderer/src/ResearchPanel'
 import {SourcesPanel} from '@host/renderer/src/SourcesPanel'
 
@@ -35,10 +36,10 @@ export function tabAllowed(tab: SettingsTab, required: SettingsRequirement) {
     return !required || tab === required || tab === 'account' || tab === 'plugins' || tab === 'about'
 }
 
-export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount, onProfileChange, onManager}: {
+export function Settings({tab, requiredTab, signedIn, account, pluginTab, managerSequence, onTab, onAccount, onProfileChange}: {
     tab: SettingsTab; requiredTab: SettingsRequirement; signedIn: boolean; account: AccountState | null;
-    onTab: (tab: SettingsTab) => void; onAccount: (state: AccountState) => void;
-    onProfileChange: (value: MessagePreferences) => void; onManager: () => void
+    pluginTab: PluginManagerTab; managerSequence?: number; onTab: (tab: SettingsTab) => void; onAccount: (state: AccountState) => void;
+    onProfileChange: (value: MessagePreferences) => void
 }) {
     function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
         const available = settingsTabs.filter(item => tabAllowed(item.id, requiredTab))
@@ -56,35 +57,32 @@ export function Settings({tab, requiredTab, signedIn, account, onTab, onAccount,
 
     const panels: Record<SettingsTab, ReactNode> = {
         general: <GeneralPanel/>,
-        daily: <DailySettingsPanel/>,
+        daily: <DailySettingsPanel key={account?.username}/>,
         notifications: <NotificationSettingsPanel/>,
         account: <AccountPanel account={account} onChange={onAccount}/>,
         messages: <MessagePreferencesPanel key={account?.username} requiredProfile={signedIn}
                                            onChange={onProfileChange}/>,
         sources: <SourcesPanel active/>,
-        llm: <LlmPanel active/>,
-        research: <ResearchPanel active/>,
-        mail: <MailPanel active campusUsername={account?.username ?? undefined}/>,
-        plugins: <div className="archive-plugin-manager">
-            <p>RhineLabUI 无权访问插件管理器，点击按钮后将重启界面并进入安全模式。</p>
-            <button type="button" className="primary-button" onClick={onManager}><Icon name="puzzle"/>打开插件管理器
-            </button>
-        </div>,
+        llm: <LlmPanel key={account?.username} active/>,
+        research: <ResearchPanel key={account?.username ?? 'signed-out'} active/>,
+        mail: <MailPanel key={account?.username} active campusUsername={account?.username ?? undefined}/>,
+        plugins: <PluginPanel initialTab={pluginTab} managerSequence={managerSequence}/>,
         about: <AboutPanel/>
     }
 
-    return <section className="archive-settings" aria-labelledby="archive-settings-heading">
-        <header className="archive-settings-header"><h1 id="archive-settings-heading">设置</h1></header>
+    return <section className="archive-settings" aria-label="设置">
         <div className="archive-settings-layout">
             <div className="archive-settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类">
-                {settingsTabs.map(({id, label, icon}) => <button key={id} type="button" role="tab"
+                {settingsTabs.map(({id, label, icon}, index) => <button key={id} type="button" role="tab"
                                                                  id={`archive-setting-${id}`}
                                                                  aria-controls="archive-setting-panel"
                                                                  aria-selected={id === tab}
                                                                  disabled={!tabAllowed(id, requiredTab)}
                                                                  tabIndex={id === tab ? 0 : -1}
                                                                  onClick={() => onTab(id)} onKeyDown={navigateTabs}>
-                    <Icon name={icon}/><span>{label}</span>
+                    <span className="archive-setting-code">{String(index + 1).padStart(2, '0')}</span>
+                    <Icon name={icon}/>
+                    <span className="archive-setting-label">{label}</span>
                 </button>)}
             </div>
             <section key={tab} id="archive-setting-panel" className="archive-settings-panel" role="tabpanel"

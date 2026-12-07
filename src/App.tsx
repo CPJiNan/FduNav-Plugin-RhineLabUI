@@ -5,10 +5,12 @@ import type {CalendarView} from '@host/shared/calendar'
 import type {MailItem} from '@host/shared/mail'
 import {type MessagePreferences, validateRequiredMessagePreferences} from '@host/shared/message-preferences'
 import type {Notice, NoticeRef} from '@host/shared/notices'
-import type {PluginPageLink, PluginServices} from '@host/shared/plugins'
+import type {PluginPageLink, PluginServices, PluginViewState} from '@host/shared/plugins'
 import {CalendarPage} from '@host/renderer/src/CalendarPage'
+import {DailyReportPage} from '@host/renderer/src/DailyReportPage'
 import {DashboardPage} from '@host/renderer/src/DashboardPage'
 import {Icon} from '@host/renderer/src/Icon'
+import {PluginReadmes} from '@host/renderer/src/plugins/PluginReadme'
 import {SummaryQueuePanel} from '@host/renderer/src/SummaryQueuePanel'
 import {TodosPage} from '@host/renderer/src/TodosPage'
 import {type ArchivePage, ArchiveIndex, pages, WindowBar} from './Archive'
@@ -28,7 +30,8 @@ export function App({client, services}: { client: PluginClient; services: Plugin
     const [route, setRoute] = useState<Route>('shelf')
     const pluginPages = useMemo<PluginPageLink[]>(() => client.state.pages ?? [], [client])
     const sections = useMemo(() => createSections(pluginPages), [pluginPages])
-    const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
+    const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(() => client.state.openPlugins ? 'plugins' : null)
+    const [managerState, setManagerState] = useState(() => client.state)
     const [account, setAccount] = useState<AccountState | null>(null)
     const [accountError, setAccountError] = useState('')
     const [accountRequest, setAccountRequest] = useState(0)
@@ -64,6 +67,19 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         if (isPluginRoute(target)) return pluginPages.find(page => page.route === target)?.title ?? '插件页面'
         return pages[target].label
     }
+
+    useEffect(() => {
+        let handled: number | undefined
+        function applyManager(state: PluginViewState) {
+            if (!state.openPlugins || state.managerSequence === handled) return
+            handled = state.managerSequence
+            setManagerState(state)
+            setSettingsTab('plugins')
+        }
+        const unsubscribe = client.onState(applyManager)
+        applyManager(client.state)
+        return unsubscribe
+    }, [client])
 
     useEffect(() => {
         client.ready()
@@ -112,13 +128,14 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         let active = true
         let dispose: (() => void) | undefined
         void client.pages.onNavigate(next => {
-            if (!active || !canOpenPages) return
-            if (next.startsWith('page.')) {
-                const page = next.slice(5)
-                if (page in pages) openPage(page as ArchivePage)
-            } else if (next.startsWith('settings.')) {
+            if (!active) return
+            if (next.startsWith('settings.')) {
                 const tab = settingsTabs.find(item => next === `settings.${item.id}`)?.id
                 if (tab && tabAllowed(tab, requiredTab)) openSettings(tab)
+            } else if (!canOpenPages) return
+            else if (next.startsWith('page.')) {
+                const page = next.slice(5)
+                if (page in pages) openPage(page as ArchivePage)
             } else if (isPluginRoute(next)) {
                 openPluginPage(next)
             }
@@ -201,7 +218,7 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         }
     }, [username, requiredTab])
 
-    return <div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
+    return <PluginReadmes initialIds={[]}><div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
                 onKeyDownCapture={activateChatWithEnter}>
         <WindowBar client={client} onAction={runWindowAction}/>
         {windowError && <div className="archive-window-error" role="alert">
@@ -234,9 +251,8 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                 <main className="archive-content main-content" ref={main} tabIndex={-1}>
                     {activeRoute === 'settings' ?
                         <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
-                                  account={account} onAccount={changeAccount} onTab={setSettingsTab}
-                                  onProfileChange={changeProfile}
-                                  onManager={() => runWindowAction(client.window.openPluginManager)}/> : loading ?
+                                  account={account} pluginTab={managerState.pluginTab ?? 'local'} managerSequence={managerState.managerSequence} onAccount={changeAccount} onTab={setSettingsTab}
+                                  onProfileChange={changeProfile}/> : loading ?
                             <div className="archive-state" role="status">正在载入…</div> : accountError ?
                                 <div className="archive-state"><p role="alert">{accountError}</p>
                                     <button type="button" className="secondary-button" onClick={() => {
@@ -245,6 +261,7 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                                     }}>重新读取账号状态
                                     </button>
                                 </div> : canOpenPages && activeRoute !== 'shelf' && <>
+                                {activeRoute === 'daily' && <DailyReportPage key={username} onMail={openMail}/>}
                                 {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
                                                                                onOpenNotice={openNotice}
                                                                                onOpenMail={openMail}/>}
@@ -269,7 +286,7 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                 </main>
             </ArchiveShelf>
         </Suspense>
-    </div>
+    </div></PluginReadmes>
 }
 
 function PluginPageHost({client, route}: { client: PluginClient; route: PluginPageRoute }) {

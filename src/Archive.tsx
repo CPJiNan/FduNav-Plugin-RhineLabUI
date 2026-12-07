@@ -6,6 +6,7 @@ import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} fr
 import type {PluginPageRoute} from './viewer/shelf-sections'
 
 export const pages = {
+    daily: {label: '日报', icon: 'news', keyword: 'daily 日报 每日 概览 建议'},
     dashboard: {label: '仪表盘', icon: 'dashboard', keyword: 'dashboard 首页 校园'},
     notices: {label: '通知', icon: 'notices', keyword: 'notices 消息 公告 摘要'},
     chat: {label: '聊天', icon: 'chat', keyword: 'chat 会话 对话 助手'},
@@ -133,7 +134,10 @@ export function ArchiveIndex({
             if (!dialog.current?.open) setQuery('')
         }}>
             <header className="archive-index-head">
-                <h2 id="archive-index-title">搜索</h2>
+                <div className="archive-index-title-group">
+                    <span className="archive-code">INDEX / SEARCH</span>
+                    <h2 id="archive-index-title">档案检索</h2>
+                </div>
                 <button type="button" className="archive-icon-button" aria-label="关闭搜索"
                         onClick={() => dialog.current?.close()}><Icon name="close"/></button>
             </header>
@@ -148,7 +152,7 @@ export function ArchiveIndex({
                 else if (setting) select(() => onSettings(setting.id))
             }}>
                 <Icon name="search"/>
-                <input type="search" ref={input} aria-label="输入功能名称" placeholder="输入功能名称"
+                <input type="search" ref={input} aria-label="输入功能名称" placeholder="输入栏目或设置名称"
                        value={query} onChange={event => setQuery(event.target.value)}/>
                 <button type="submit" className="archive-icon-button" aria-label="打开第一个结果"
                         disabled={!term || (!availablePages.length && !availablePlugins.length && !availableSettings.length)}>
@@ -156,17 +160,26 @@ export function ArchiveIndex({
                 </button>
             </form>
             <div className="archive-index-results">
-                {availablePages.map(page => <button type="button" key={page} onClick={() => select(() => onPage(page))}>
-                    <Icon name={pages[page].icon}/><span>{pages[page].label}</span><Icon name="chevron"/>
+                {availablePages.map((page, index) => <button type="button" key={page} onClick={() => select(() => onPage(page))}>
+                    <span className="archive-index-code">NO.{String(index + 1).padStart(3, '0')}</span>
+                    <Icon name={pages[page].icon}/>
+                    <span className="archive-index-label">{pages[page].label}</span>
+                    <span className="archive-index-arrow" aria-hidden="true">↗</span>
                 </button>)}
-                {availablePlugins.map(page => <button type="button" key={page.route}
+                {availablePlugins.map((page, index) => <button type="button" key={page.route}
                                                       onClick={() => select(() => onPluginPage(page.route))}>
-                    <Icon name="panel"/><span>{page.title}</span><small>{page.pluginName}</small>
-                    <Icon name="chevron"/>
+                    <span className="archive-index-code">EXT.{String(index + 1).padStart(2, '0')}</span>
+                    <Icon name="panel"/>
+                    <span className="archive-index-label">{page.title}</span>
+                    <span className="archive-index-source">{page.pluginName}</span>
+                    <span className="archive-index-arrow" aria-hidden="true">↗</span>
                 </button>)}
-                {availableSettings.map(({id, label, icon}) =>
+                {availableSettings.map(({id, label, icon}, index) =>
                     <button type="button" key={id} onClick={() => select(() => onSettings(id))}>
-                        <Icon name={icon}/><span>设置 / {label}</span><Icon name="chevron"/>
+                        <span className="archive-index-code">SYS.{String(index + 1).padStart(2, '0')}</span>
+                        <Icon name={icon}/>
+                        <span className="archive-index-label">设置 / {label}</span>
+                        <span className="archive-index-arrow" aria-hidden="true">↗</span>
                     </button>)}
                 {!availablePages.length && !availablePlugins.length && !availableSettings.length &&
                     <p role="status">没有找到匹配的功能。</p>}

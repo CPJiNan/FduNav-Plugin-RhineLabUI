@@ -9,7 +9,7 @@ export type ShelfEntry =
     | { kind: 'plugin'; route: PluginPageRoute; title: string }
     | { kind: 'setting'; tab: SettingsTab }
 
-const featurePages = ['dashboard', 'notices', 'chat', 'mail', 'calendar', 'todos'] as const
+const featurePages = ['daily', 'dashboard', 'notices', 'chat', 'mail', 'calendar', 'todos'] as const
 
 export type Cell = { row: number; slot: number }
 
