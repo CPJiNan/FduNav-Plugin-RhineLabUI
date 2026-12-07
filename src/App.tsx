@@ -13,9 +13,9 @@ import {Icon} from '@host/renderer/src/Icon'
 import {PluginReadmes} from '@host/renderer/src/plugins/PluginReadme'
 import {SummaryQueuePanel} from '@host/renderer/src/SummaryQueuePanel'
 import {TodosPage} from '@host/renderer/src/TodosPage'
-import {type ArchivePage, ArchiveIndex, pages, WindowBar} from './Archive'
+import {ArchiveIndex, type ArchivePage, pages, WindowBar} from './Archive'
 import {activateChatWithEnter, activateFormButton, activateFormWithEnter} from './form-actions'
-import {Settings, settingsTabs, type SettingsTab, tabAllowed} from './Settings'
+import {Settings, type SettingsTab, settingsTabs, tabAllowed} from './Settings'
 import {createSections, type PluginPageRoute, type ShelfEntry} from './viewer/shelf-sections'
 
 const ArchiveShelf = lazy(() => import('./viewer/ArchiveShelf'))
@@ -70,12 +70,14 @@ export function App({client, services}: { client: PluginClient; services: Plugin
 
     useEffect(() => {
         let handled: number | undefined
+
         function applyManager(state: PluginViewState) {
             if (!state.openPlugins || state.managerSequence === handled) return
             handled = state.managerSequence
             setManagerState(state)
             setSettingsTab('plugins')
         }
+
         const unsubscribe = client.onState(applyManager)
         applyManager(client.state)
         return unsubscribe
@@ -218,75 +220,79 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         }
     }, [username, requiredTab])
 
-    return <PluginReadmes initialIds={[]}><div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
-                onKeyDownCapture={activateChatWithEnter}>
-        <WindowBar client={client} onAction={runWindowAction}/>
-        {windowError && <div className="archive-window-error" role="alert">
-            {windowError}
-            <button type="button" className="archive-icon-button" aria-label="关闭提示"
-                    onClick={() => setWindowError('')}><Icon name="close"/></button>
-        </div>}
-        <Suspense fallback={<div className="archive-startup" role="status" aria-label="正在载入首页"/>}>
-            <ArchiveShelf sections={sections} entry={openEntry}
-                          onOpen={next => {
-                              if (next.kind === 'setting') openSettings(next.tab)
-                              else if (next.kind === 'plugin') openPluginPage(next.route)
-                              else {
-                                  if (next.page === 'calendar') setCalendarView('week')
-                                  setRoute(next.page)
-                              }
-                          }}
-                          onBack={goBack} backLabel={returnPage ? `返回${labelFor(returnPage)}` : '返回档案架'}
-                          onSettings={() => openSettings()}
-                          unread={hasUnread} tools={<>
-                {canOpenPages && !isPluginRoute(activeRoute) &&
-                    <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
-                <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab} pluginPages={pluginPages}
-                              onPage={openPage} onPluginPage={openPluginPage} onSettings={openSettings}
-                              disabled={isPluginRoute(activeRoute)}/>
-                <button type="button" className="archive-icon-button" title="设置" aria-label="设置"
-                        aria-current={activeRoute === 'settings' ? 'page' : undefined}
-                        onClick={() => openSettings()}><Icon name="settings"/></button>
-            </>}>
-                <main className="archive-content main-content" ref={main} tabIndex={-1}>
-                    {activeRoute === 'settings' ?
-                        <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
-                                  account={account} pluginTab={managerState.pluginTab ?? 'local'} managerSequence={managerState.managerSequence} onAccount={changeAccount} onTab={setSettingsTab}
-                                  onProfileChange={changeProfile}/> : loading ?
-                            <div className="archive-state" role="status">正在载入…</div> : accountError ?
-                                <div className="archive-state"><p role="alert">{accountError}</p>
-                                    <button type="button" className="secondary-button" onClick={() => {
-                                        setAccountError('')
-                                        setAccountRequest(value => value + 1)
-                                    }}>重新读取账号状态
-                                    </button>
-                                </div> : canOpenPages && activeRoute !== 'shelf' && <>
-                                {activeRoute === 'daily' && <DailyReportPage key={username} onMail={openMail}/>}
-                                {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
-                                                                               onOpenNotice={openNotice}
-                                                                               onOpenMail={openMail}/>}
-                                {activeRoute === 'calendar' &&
-                                    <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
-                                {activeRoute === 'todos' && <TodosPage key={username}/>}
-                                {isPluginRoute(activeRoute) &&
-                                    <PluginPageHost key={activeRoute} client={client} route={activeRoute}/>}
-                                <Suspense fallback={<div className="archive-state"
-                                                         role="status">正在载入{labelFor(activeRoute)}…</div>}>
-                                    {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
-                                                                               onNoticeOpened={() => setNotice(null)}
-                                                                               onLogin={() => openSettings('account')}/>}
-                                    {activeRoute === 'mail' && <MailboxPage key={username} initialMail={mail}
-                                                                            onInitialMailOpened={() => setMail(null)}
-                                                                            onSettings={() => openSettings('mail')}/>}
-                                    {activeRoute === 'chat' && <ChatPage key={username} username={username}
-                                                                         onOpenNotice={openNotice}
-                                                                         onSettings={() => openSettings('llm')}/>}
-                                </Suspense>
-                            </>}
-                </main>
-            </ArchiveShelf>
-        </Suspense>
-    </div></PluginReadmes>
+    return <PluginReadmes initialIds={[]}>
+        <div className="archive-app archive-terminal" onClick={activateFormButton} onKeyDown={activateFormWithEnter}
+             onKeyDownCapture={activateChatWithEnter}>
+            <WindowBar client={client} onAction={runWindowAction}/>
+            {windowError && <div className="archive-window-error" role="alert">
+                {windowError}
+                <button type="button" className="archive-icon-button" aria-label="关闭提示"
+                        onClick={() => setWindowError('')}><Icon name="close"/></button>
+            </div>}
+            <Suspense fallback={<div className="archive-startup" role="status" aria-label="正在载入首页"/>}>
+                <ArchiveShelf sections={sections} entry={openEntry}
+                              onOpen={next => {
+                                  if (next.kind === 'setting') openSettings(next.tab)
+                                  else if (next.kind === 'plugin') openPluginPage(next.route)
+                                  else {
+                                      if (next.page === 'calendar') setCalendarView('week')
+                                      setRoute(next.page)
+                                  }
+                              }}
+                              onBack={goBack} backLabel={returnPage ? `返回${labelFor(returnPage)}` : '返回档案架'}
+                              onSettings={() => openSettings()}
+                              unread={hasUnread} tools={<>
+                    {canOpenPages && !isPluginRoute(activeRoute) &&
+                        <SummaryQueuePanel key={username} username={username} onOpenNotice={openSummary}/>}
+                    <ArchiveIndex canOpenPages={canOpenPages} requiredTab={requiredTab} pluginPages={pluginPages}
+                                  onPage={openPage} onPluginPage={openPluginPage} onSettings={openSettings}
+                                  disabled={isPluginRoute(activeRoute)}/>
+                    <button type="button" className="archive-icon-button" title="设置" aria-label="设置"
+                            aria-current={activeRoute === 'settings' ? 'page' : undefined}
+                            onClick={() => openSettings()}><Icon name="settings"/></button>
+                </>}>
+                    <main className="archive-content main-content" ref={main} tabIndex={-1}>
+                        {activeRoute === 'settings' ?
+                            <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
+                                      account={account} pluginTab={managerState.pluginTab ?? 'local'}
+                                      managerSequence={managerState.managerSequence} onAccount={changeAccount}
+                                      onTab={setSettingsTab}
+                                      onProfileChange={changeProfile}/> : loading ?
+                                <div className="archive-state" role="status">正在载入…</div> : accountError ?
+                                    <div className="archive-state"><p role="alert">{accountError}</p>
+                                        <button type="button" className="secondary-button" onClick={() => {
+                                            setAccountError('')
+                                            setAccountRequest(value => value + 1)
+                                        }}>重新读取账号状态
+                                        </button>
+                                    </div> : canOpenPages && activeRoute !== 'shelf' && <>
+                                    {activeRoute === 'daily' && <DailyReportPage key={username} onMail={openMail}/>}
+                                    {activeRoute === 'dashboard' && <DashboardPage key={username} onNavigate={openPage}
+                                                                                   onOpenNotice={openNotice}
+                                                                                   onOpenMail={openMail}/>}
+                                    {activeRoute === 'calendar' &&
+                                        <CalendarPage key={`${username}:${calendarView}`} initialView={calendarView}/>}
+                                    {activeRoute === 'todos' && <TodosPage key={username}/>}
+                                    {isPluginRoute(activeRoute) &&
+                                        <PluginPageHost key={activeRoute} client={client} route={activeRoute}/>}
+                                    <Suspense fallback={<div className="archive-state"
+                                                             role="status">正在载入{labelFor(activeRoute)}…</div>}>
+                                        {activeRoute === 'notices' && <NoticesPage key={username} noticeToOpen={notice}
+                                                                                   onNoticeOpened={() => setNotice(null)}
+                                                                                   onLogin={() => openSettings('account')}/>}
+                                        {activeRoute === 'mail' && <MailboxPage key={username} initialMail={mail}
+                                                                                onInitialMailOpened={() => setMail(null)}
+                                                                                onSettings={() => openSettings('mail')}/>}
+                                        {activeRoute === 'chat' && <ChatPage key={username} username={username}
+                                                                             onOpenNotice={openNotice}
+                                                                             onSettings={() => openSettings('llm')}/>}
+                                    </Suspense>
+                                </>}
+                    </main>
+                </ArchiveShelf>
+            </Suspense>
+        </div>
+    </PluginReadmes>
 }
 
 function PluginPageHost({client, route}: { client: PluginClient; route: PluginPageRoute }) {

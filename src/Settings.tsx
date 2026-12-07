@@ -36,9 +36,25 @@ export function tabAllowed(tab: SettingsTab, required: SettingsRequirement) {
     return !required || tab === required || tab === 'account' || tab === 'plugins' || tab === 'about'
 }
 
-export function Settings({tab, requiredTab, signedIn, account, pluginTab, managerSequence, onTab, onAccount, onProfileChange}: {
-    tab: SettingsTab; requiredTab: SettingsRequirement; signedIn: boolean; account: AccountState | null;
-    pluginTab: PluginManagerTab; managerSequence?: number; onTab: (tab: SettingsTab) => void; onAccount: (state: AccountState) => void;
+export function Settings({
+                             tab,
+                             requiredTab,
+                             signedIn,
+                             account,
+                             pluginTab,
+                             managerSequence,
+                             onTab,
+                             onAccount,
+                             onProfileChange
+                         }: {
+    tab: SettingsTab;
+    requiredTab: SettingsRequirement;
+    signedIn: boolean;
+    account: AccountState | null;
+    pluginTab: PluginManagerTab;
+    managerSequence?: number;
+    onTab: (tab: SettingsTab) => void;
+    onAccount: (state: AccountState) => void;
     onProfileChange: (value: MessagePreferences) => void
 }) {
     function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
@@ -74,12 +90,13 @@ export function Settings({tab, requiredTab, signedIn, account, pluginTab, manage
         <div className="archive-settings-layout">
             <div className="archive-settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类">
                 {settingsTabs.map(({id, label, icon}, index) => <button key={id} type="button" role="tab"
-                                                                 id={`archive-setting-${id}`}
-                                                                 aria-controls="archive-setting-panel"
-                                                                 aria-selected={id === tab}
-                                                                 disabled={!tabAllowed(id, requiredTab)}
-                                                                 tabIndex={id === tab ? 0 : -1}
-                                                                 onClick={() => onTab(id)} onKeyDown={navigateTabs}>
+                                                                        id={`archive-setting-${id}`}
+                                                                        aria-controls="archive-setting-panel"
+                                                                        aria-selected={id === tab}
+                                                                        disabled={!tabAllowed(id, requiredTab)}
+                                                                        tabIndex={id === tab ? 0 : -1}
+                                                                        onClick={() => onTab(id)}
+                                                                        onKeyDown={navigateTabs}>
                     <span className="archive-setting-code">{String(index + 1).padStart(2, '0')}</span>
                     <Icon name={icon}/>
                     <span className="archive-setting-label">{label}</span>

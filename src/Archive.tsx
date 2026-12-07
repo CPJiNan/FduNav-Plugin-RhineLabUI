@@ -160,14 +160,15 @@ export function ArchiveIndex({
                 </button>
             </form>
             <div className="archive-index-results">
-                {availablePages.map((page, index) => <button type="button" key={page} onClick={() => select(() => onPage(page))}>
+                {availablePages.map((page, index) => <button type="button" key={page}
+                                                             onClick={() => select(() => onPage(page))}>
                     <span className="archive-index-code">NO.{String(index + 1).padStart(3, '0')}</span>
                     <Icon name={pages[page].icon}/>
                     <span className="archive-index-label">{pages[page].label}</span>
                     <span className="archive-index-arrow" aria-hidden="true">↗</span>
                 </button>)}
                 {availablePlugins.map((page, index) => <button type="button" key={page.route}
-                                                      onClick={() => select(() => onPluginPage(page.route))}>
+                                                               onClick={() => select(() => onPluginPage(page.route))}>
                     <span className="archive-index-code">EXT.{String(index + 1).padStart(2, '0')}</span>
                     <Icon name="panel"/>
                     <span className="archive-index-label">{page.title}</span>
