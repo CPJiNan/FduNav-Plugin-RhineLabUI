@@ -757,10 +757,14 @@ body {
     border-color: var(--color-border-control);
 }
 
-.archive-app .daily-todo-check[aria-pressed="true"],
-.archive-app .todo-check[aria-pressed="true"] {
+.archive-app .daily-todo-check[aria-pressed="true"] {
     border-color: var(--color-accent);
     background: var(--color-accent);
+    color: var(--color-on-accent);
+}
+
+.archive-app .todo-check[aria-pressed="true"],
+.archive-app .is-completing .todo-check {
     color: var(--color-on-accent);
 }
 
