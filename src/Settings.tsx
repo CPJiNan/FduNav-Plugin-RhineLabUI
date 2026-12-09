@@ -104,7 +104,6 @@ export function Settings({
             </div>
             <section key={tab} id="archive-setting-panel" className="archive-settings-panel" role="tabpanel"
                      aria-labelledby={`archive-setting-${tab}`} tabIndex={0}>
-                {tab === 'account' && requiredTab === 'account' && <h2>校园账号</h2>}
                 {tab === 'messages' && requiredTab === 'messages' && <h2>完善消息偏好</h2>}
                 {panels[tab]}
             </section>
