@@ -255,7 +255,8 @@ export function App({client, services}: { client: PluginClient; services: Plugin
                         {activeRoute === 'settings' ?
                             <Settings tab={activeTab} requiredTab={requiredTab} signedIn={!!username}
                                       account={account} pluginTab={managerState.pluginTab ?? 'local'}
-                                      managerSequence={managerState.managerSequence} onAccount={changeAccount}
+                                      managerSequence={managerState.managerSequence} pluginPages={pluginPages}
+                                      onAccount={changeAccount}
                                       onTab={setSettingsTab}
                                       onProfileChange={changeProfile}/> : loading ?
                                 <div className="archive-state" role="status">正在载入…</div> : accountError ?

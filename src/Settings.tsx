@@ -1,7 +1,7 @@
 import type {KeyboardEvent, ReactNode} from 'react'
 import type {AccountState} from '@host/shared/accounts'
 import type {MessagePreferences} from '@host/shared/message-preferences'
-import type {BuiltinSetting, PluginManagerTab} from '@host/shared/plugins'
+import {type BuiltinSetting, pluginApiVersion, type PluginManagerTab, type PluginPageLink} from '@host/shared/plugins'
 import {AboutPanel} from '@host/renderer/src/AboutPanel'
 import {AccountPanel} from '@host/renderer/src/AccountPanel'
 import {DailySettingsPanel} from '@host/renderer/src/DailyReportPage'
@@ -12,6 +12,7 @@ import {MailPanel} from '@host/renderer/src/MailPanel'
 import {MessagePreferencesPanel} from '@host/renderer/src/MessagePreferencesPanel'
 import {NotificationSettingsPanel} from '@host/renderer/src/NotificationSettingsPanel'
 import {PluginPanel} from '@host/renderer/src/plugins/PluginPanel'
+import {emptyPluginState, PluginRuntime} from '@host/renderer/src/plugins/runtime'
 import {ResearchPanel} from '@host/renderer/src/ResearchPanel'
 import {SourcesPanel} from '@host/renderer/src/SourcesPanel'
 
@@ -36,6 +37,30 @@ export function tabAllowed(tab: SettingsTab, required: SettingsRequirement) {
     return !required || tab === required || tab === 'account' || tab === 'plugins' || tab === 'about'
 }
 
+function sidebarRuntime(pluginPages: readonly PluginPageLink[]) {
+    const runtime = new PluginRuntime(emptyPluginState)
+    for (const page of pluginPages) {
+        runtime.pages.set(page.route, {
+            manifest: {
+                apiVersion: pluginApiVersion,
+                id: page.pluginId,
+                name: page.pluginName,
+                version: '',
+                permissions: []
+            },
+            surface: page.route,
+            entry: '',
+            title: page.title,
+            icon: page.icon
+        })
+    }
+    return runtime
+}
+
+function GeneralSettingsPanel({pluginPages}: { pluginPages: readonly PluginPageLink[] }) {
+    return <GeneralPanel runtime={sidebarRuntime(pluginPages)}/>
+}
+
 export function Settings({
                              tab,
                              requiredTab,
@@ -43,6 +68,7 @@ export function Settings({
                              account,
                              pluginTab,
                              managerSequence,
+                             pluginPages,
                              onTab,
                              onAccount,
                              onProfileChange
@@ -53,6 +79,7 @@ export function Settings({
     account: AccountState | null;
     pluginTab: PluginManagerTab;
     managerSequence?: number;
+    pluginPages: readonly PluginPageLink[];
     onTab: (tab: SettingsTab) => void;
     onAccount: (state: AccountState) => void;
     onProfileChange: (value: MessagePreferences) => void
@@ -72,7 +99,7 @@ export function Settings({
     }
 
     const panels: Record<SettingsTab, ReactNode> = {
-        general: <GeneralPanel/>,
+        general: <GeneralSettingsPanel pluginPages={pluginPages}/>,
         daily: <DailySettingsPanel key={account?.username}/>,
         notifications: <NotificationSettingsPanel/>,
         account: <AccountPanel account={account} onChange={onAccount}/>,
