@@ -1,11 +1,11 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import type {PluginClient} from '@host/plugin-sdk'
+import type {PageContext, PluginPageLink, PluginRoute, PluginViewState, Result} from '@host/plugin-sdk'
 import type {AccountState} from '@host/shared/accounts'
 import type {CalendarView} from '@host/shared/calendar'
 import type {MailItem} from '@host/shared/mail'
 import {type MessagePreferences, validateRequiredMessagePreferences} from '@host/shared/message-preferences'
 import type {Notice, NoticeRef} from '@host/shared/notices'
-import type {PluginPageLink, PluginServices, PluginViewState} from '@host/shared/plugins'
+import {splitPage} from '@host/shared/plugin-router'
 import {CalendarPage} from '@host/renderer/src/CalendarPage'
 import {DailyReportPage} from '@host/renderer/src/DailyReportPage'
 import {DashboardPage} from '@host/renderer/src/DashboardPage'
@@ -26,12 +26,14 @@ const ChatPage = lazy(() => import('@host/renderer/src/ChatPage').then(module =>
 const MailboxPage = lazy(() => import('@host/renderer/src/MailboxPage').then(module => ({default: module.MailboxPage})))
 const NoticesPage = lazy(() => import('@host/renderer/src/NoticesPage').then(module => ({default: module.NoticesPage})))
 
-export function App({client, services}: { client: PluginClient; services: PluginServices }) {
+export function App({client}: { client: PageContext }) {
+    const {host: services} = client
     const [route, setRoute] = useState<Route>('shelf')
-    const pluginPages = useMemo<PluginPageLink[]>(() => client.state.pages ?? [], [client])
+    const [pendingRoute, setPendingRoute] = useState<PluginRoute | null>(null)
+    const pluginPages = useMemo<PluginPageLink[]>(() => client.ui.state.pages ?? [], [client])
     const sections = useMemo(() => createSections(pluginPages), [pluginPages])
-    const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(() => client.state.openPlugins ? 'plugins' : null)
-    const [managerState, setManagerState] = useState(() => client.state)
+    const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(() => client.ui.state.openPlugins ? 'plugins' : null)
+    const [managerState, setManagerState] = useState(() => client.ui.state)
     const [account, setAccount] = useState<AccountState | null>(null)
     const [accountError, setAccountError] = useState('')
     const [accountRequest, setAccountRequest] = useState(0)
@@ -78,14 +80,12 @@ export function App({client, services}: { client: PluginClient; services: Plugin
             setSettingsTab('plugins')
         }
 
-        const unsubscribe = client.onState(applyManager)
-        applyManager(client.state)
+        const unsubscribe = client.events.on('host:view.changed', applyManager)
+        applyManager(client.ui.state)
         return unsubscribe
     }, [client])
 
-    useEffect(() => {
-        client.ready()
-    }, [client])
+    useEffect(() => client.events.on('host:router.open', setPendingRoute), [client])
 
     useEffect(() => {
         let active = true
@@ -127,29 +127,18 @@ export function App({client, services}: { client: PluginClient; services: Plugin
     }, [activeRoute])
 
     useEffect(() => {
-        let active = true
-        let dispose: (() => void) | undefined
-        void client.pages.onNavigate(next => {
-            if (!active) return
-            if (next.startsWith('settings.')) {
-                const tab = settingsTabs.find(item => next === `settings.${item.id}`)?.id
-                if (tab && tabAllowed(tab, requiredTab)) openSettings(tab)
-            } else if (!canOpenPages) return
-            else if (next.startsWith('page.')) {
-                const page = next.slice(5)
-                if (page in pages) openPage(page as ArchivePage)
-            } else if (isPluginRoute(next)) {
-                openPluginPage(next)
-            }
-        }).then(stop => {
-            if (active) dispose = stop
-            else stop()
-        }).catch(() => undefined)
-        return () => {
-            active = false
-            dispose?.()
+        if (!pendingRoute || loading) return
+        setPendingRoute(null)
+        if (pendingRoute.startsWith('settings.')) {
+            const tab = settingsTabs.find(item => pendingRoute === `settings.${item.id}`)?.id
+            if (tab && tabAllowed(tab, requiredTab)) openSettings(tab)
+        } else if (pendingRoute.startsWith('page.')) {
+            const page = pendingRoute.slice(5)
+            if (page in pages) openPage(page as ArchivePage)
+        } else if (isPluginRoute(pendingRoute)) {
+            openPluginPage(splitPage(pendingRoute).page)
         }
-    }, [client, canOpenPages, requiredTab])
+    }, [pendingRoute, loading, canOpenPages, requiredTab])
 
     function changeAccount(next: AccountState) {
         accountChanged.current = true
@@ -205,9 +194,10 @@ export function App({client, services}: { client: PluginClient; services: Plugin
         openPage('mail')
     }
 
-    function runWindowAction(action: () => Promise<void>) {
+    async function runWindowAction(action: () => Promise<Result<void>>) {
         setWindowError('')
-        void action().catch(error => setWindowError(error instanceof Error ? error.message : '窗口操作失败。'))
+        const result = await action()
+        if (!result.ok) setWindowError(result.error || '窗口操作失败。')
     }
 
     const changeProfile = useCallback((value: MessagePreferences) => {
@@ -296,7 +286,7 @@ export function App({client, services}: { client: PluginClient; services: Plugin
     </PluginReadmes>
 }
 
-function PluginPageHost({client, route}: { client: PluginClient; route: PluginPageRoute }) {
+function PluginPageHost({client, route}: { client: PageContext; route: PluginPageRoute }) {
     const host = useRef<HTMLDivElement>(null)
     const [error, setError] = useState('')
     useEffect(() => {
@@ -308,13 +298,13 @@ function PluginPageHost({client, route}: { client: PluginClient; route: PluginPa
             const rect = element.getBoundingClientRect()
             return {x: rect.left, y: rect.top, width: rect.width, height: rect.height}
         }
-        void client.pages.open(route, region()).catch(reason => {
-            if (active) setError(reason instanceof Error ? reason.message : '无法打开插件页面。')
+        void client.ui.mount(route, region()).then(result => {
+            if (active && !result.ok) setError(result.error || '无法打开插件页面。')
         })
         const observer = new ResizeObserver(() => {
             cancelAnimationFrame(frame)
             frame = requestAnimationFrame(() => {
-                void client.pages.setRegion(region()).catch(() => undefined)
+                void client.ui.setRegion(region())
             })
         })
         observer.observe(element)
@@ -322,7 +312,7 @@ function PluginPageHost({client, route}: { client: PluginClient; route: PluginPa
             active = false
             observer.disconnect()
             cancelAnimationFrame(frame)
-            void client.pages.close().catch(() => undefined)
+            void client.ui.unmount()
         }
     }, [client, route])
     return <div className="archive-plugin-page" ref={host}>

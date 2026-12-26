@@ -45,8 +45,7 @@ function sidebarRuntime(pluginPages: readonly PluginPageLink[]) {
                 apiVersion: pluginApiVersion,
                 id: page.pluginId,
                 name: page.pluginName,
-                version: '',
-                permissions: []
+                version: ''
             },
             surface: page.route,
             entry: '',

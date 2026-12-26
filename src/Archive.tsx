@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import type {PluginClient} from '@host/plugin-sdk'
-import type {PluginPageLink} from '@host/shared/plugins'
+import type {PageContext, PluginPageLink, Result} from '@host/plugin-sdk'
 import {Icon} from '@host/renderer/src/Icon'
 import {type SettingsRequirement, type SettingsTab, settingsTabs, tabAllowed} from './Settings'
 import type {PluginPageRoute} from './viewer/shelf-sections'
@@ -18,8 +17,8 @@ export const pages = {
 export type ArchivePage = keyof typeof pages
 
 export function WindowBar({client, onAction}: {
-    client: PluginClient;
-    onAction: (action: () => Promise<void>) => void
+    client: PageContext;
+    onAction: (action: () => Promise<Result<void>>) => void
 }) {
     const dragArea = useRef<HTMLDivElement>(null)
     const [maximized, setMaximized] = useState(false)
@@ -28,17 +27,17 @@ export function WindowBar({client, onAction}: {
         const area = dragArea.current!
         let active = true
         let changed = false
-        const stop = client.window.onMaximizedChanged(value => {
+        const stop = client.events.on('host:window.maximized', value => {
             changed = true
             if (active) setMaximized(value)
         })
-        void client.window.isMaximized().then(value => {
-            if (active && !changed) setMaximized(value)
-        }).catch(() => undefined)
+        void client.window.isMaximized().then(result => {
+            if (active && !changed && result.ok) setMaximized(result.data)
+        })
 
         function publish() {
             const {x, y, width, height} = area.getBoundingClientRect()
-            void client.window.setDragRegions([{x, y, width, height}]).catch(() => undefined)
+            void client.window.setDragRegions([{x, y, width, height}])
         }
 
         const observer = new ResizeObserver(publish)
@@ -46,7 +45,7 @@ export function WindowBar({client, onAction}: {
         return () => {
             active = false
             observer.disconnect()
-            void stop.then(dispose => dispose(), () => undefined)
+            stop()
         }
     }, [client])
 
